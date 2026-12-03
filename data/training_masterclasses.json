@@ -1,11 +1,36 @@
 [
   {
+    "id": "custom-vid-798630",
+    "code": "KMM-IP-102",
+    "title": "The Responsible Use Of Ai In Children’S Media",
+    "category": "copyright",
+    "categoryLabel": "Copyright & Sovereign IP",
+    "duration": "63:02",
+    "avatarBg": "linear-gradient(135deg, #0284C7, #F59E0B)",
+    "videoUrl": "https://pub-7ad6fc1ee6a34d9794f1faf22080a941.r2.dev/masterclasses/1794295830433-63629868-1002709652.mp4",
+    "desc": "Institutional training module for media contributors.",
+    "gradient": "linear-gradient(135deg, #0F172A 0%, #1E3A8A 100%)",
+    "glow": "radial-gradient(circle at 50% 40%, rgba(2, 132, 199, 0.35) 0%, rgba(245, 158, 11, 0.2) 40%, transparent 75%)",
+    "points": [
+      "Mandatory Work-for-Hire assignment executed prior to principal recording.",
+      "Signed parental consent deed archived for all participating minor voices.",
+      "Logged AI transparency declaration and human creative oversight ratio."
+    ],
+    "citations": [
+      "KMM Sovereign IP Charter Art. IV & VI",
+      "Children’s Media Protection Accord 2026"
+    ],
+    "isCustom": true,
+    "createdAt": "2026-11-10T07:29:58.630Z",
+    "updatedAt": "2026-11-10T07:41:21.195Z"
+  },
+  {
     "id": "vid-1",
     "code": "KMM-IP-101",
     "title": "Protecting Intellectual Properties in Children's Media",
     "category": "copyright",
     "categoryLabel": "Copyright & Sovereign IP",
-    "duration": "24:30",
+    "duration": "60:56",
     "speaker": "Barrister Lillian Okoye",
     "speakerRole": "Head of Legal & IP Directorate, Kiddies Media Ministries",
     "initials": "LO",
@@ -36,6 +61,8 @@
       "doc-2",
       "doc-4",
       "doc-5"
-    ]
+    ],
+    "updatedAt": "2026-11-09T22:49:32.393Z",
+    "videoUrl": "https://pub-7ad6fc1ee6a34d9794f1faf22080a941.r2.dev/masterclasses/1794264269329-80465281-Protecting_Intellectual_Property_In_Children_s_Med.mp4"
   }
 ]
