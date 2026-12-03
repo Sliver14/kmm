@@ -1023,7 +1023,7 @@ export default function KmmLandingPage() {
                     Supporting Documents
                   </Link>
                   <Link href="/auth" className="px-4 py-2.5 rounded-full text-xs font-bold text-white/80 hover:text-white hover:underline transition-colors ml-auto sm:ml-0">
-                    Officer Sign In &rarr;
+                    Sign In &rarr;
                   </Link>
                 </div>
               </div>

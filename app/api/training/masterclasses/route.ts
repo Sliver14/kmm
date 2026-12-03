@@ -1,38 +1,69 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { VideoItem, ARCHIVED_TRAINING_VIDEOS } from '@/lib/data/trainingVideosData'
 import { verifyToken } from '@/lib/auth'
+import { sql } from '@/lib/db'
 import fs from 'fs/promises'
 import path from 'path'
 
-const DATA_FILE_PATH = path.join(process.cwd(), 'data', 'training_masterclasses.json')
+export const dynamic = 'force-dynamic'
 
-// Helper to ensure data file exists and read its content
-async function getStoredMasterclasses(): Promise<VideoItem[]> {
+const DATA_FILE_PATH = path.join(process.cwd(), 'data', 'training_masterclasses.json')
+const hasDatabase = Boolean(process.env.DATABASE_URL || process.env.POSTGRES_URL)
+
+async function ensureTable() {
+  await sql`
+    CREATE TABLE IF NOT EXISTS training_masterclasses (
+      id TEXT PRIMARY KEY,
+      data JSONB NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
+}
+
+async function getSeedList(): Promise<VideoItem[]> {
   try {
     const raw = await fs.readFile(DATA_FILE_PATH, 'utf-8')
     const parsed = JSON.parse(raw)
     if (Array.isArray(parsed) && parsed.length > 0) {
-      // Filter out any obsolete or previously removed IDs like vid-2 and vid-3
       return parsed.filter((item) => item && item.id !== 'vid-2' && item.id !== 'vid-3')
     }
-  } catch (err: any) {
-    // File doesn't exist yet or invalid JSON - will initialize below
+  } catch {
+    // Ignore if local JSON file does not exist
   }
-
-  // Initialize with ARCHIVED_TRAINING_VIDEOS (already without vid-2 and vid-3)
-  const initial = ARCHIVED_TRAINING_VIDEOS.filter((item) => item.id !== 'vid-2' && item.id !== 'vid-3')
-  await saveStoredMasterclasses(initial)
-  return initial
+  return ARCHIVED_TRAINING_VIDEOS.filter((item) => item.id !== 'vid-2' && item.id !== 'vid-3')
 }
 
-async function saveStoredMasterclasses(list: VideoItem[]): Promise<void> {
-  try {
-    const dir = path.dirname(DATA_FILE_PATH)
-    await fs.mkdir(dir, { recursive: true })
-    await fs.writeFile(DATA_FILE_PATH, JSON.stringify(list, null, 2), 'utf-8')
-  } catch (err) {
-    console.error('Failed to write masterclasses to disk:', err)
+async function getStoredMasterclasses(): Promise<VideoItem[]> {
+  if (!hasDatabase) {
+    return getSeedList()
   }
+
+  await ensureTable()
+  const rows = await sql`
+    SELECT id, data
+    FROM training_masterclasses
+    ORDER BY sort_order ASC, created_at DESC
+  `
+
+  if (rows.length > 0) {
+    return rows
+      .map((r: any) => (typeof r.data === 'string' ? JSON.parse(r.data) : r.data))
+      .filter((item: VideoItem) => item && item.id !== 'vid-2' && item.id !== 'vid-3')
+  }
+
+  // Seed Neon PostgreSQL on first run
+  const initial = await getSeedList()
+  for (let i = 0; i < initial.length; i++) {
+    const item = initial[i]
+    await sql`
+      INSERT INTO training_masterclasses (id, data, sort_order)
+      VALUES (${item.id}, ${JSON.stringify(item)}::jsonb, ${i})
+      ON CONFLICT (id) DO NOTHING
+    `
+  }
+  return initial
 }
 
 function isAuthorized(req: NextRequest): boolean {
@@ -83,7 +114,8 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const list = await getStoredMasterclasses()
+    // Ensure table is seeded before inserting
+    await getStoredMasterclasses()
 
     const newVideo: VideoItem = {
       id: `custom-vid-${Date.now().toString().slice(-6)}`,
@@ -106,8 +138,14 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
     }
 
-    const updatedList = [newVideo, ...list]
-    await saveStoredMasterclasses(updatedList)
+    if (hasDatabase) {
+      const minRows = await sql`SELECT COALESCE(MIN(sort_order), 0) AS min_order FROM training_masterclasses`
+      const nextOrder = Number(minRows[0]?.min_order ?? 0) - 1
+      await sql`
+        INSERT INTO training_masterclasses (id, data, sort_order)
+        VALUES (${newVideo.id}, ${JSON.stringify(newVideo)}::jsonb, ${nextOrder})
+      `
+    }
 
     return NextResponse.json({
       success: true,
@@ -161,7 +199,13 @@ export async function PUT(req: NextRequest) {
     } as any
 
     list[existingIndex] = updated
-    await saveStoredMasterclasses(list)
+    if (hasDatabase) {
+      await sql`
+        UPDATE training_masterclasses
+        SET data = ${JSON.stringify(updated)}::jsonb, updated_at = NOW()
+        WHERE id = ${id}
+      `
+    }
 
     return NextResponse.json({
       success: true,
@@ -204,9 +248,10 @@ export async function DELETE(req: NextRequest) {
 
     const list = await getStoredMasterclasses()
     const target = list.find((v) => v.id === id)
-    const filtered = list.filter((v) => v.id !== id)
 
-    await saveStoredMasterclasses(filtered)
+    if (hasDatabase) {
+      await sql`DELETE FROM training_masterclasses WHERE id = ${id}`
+    }
 
     // If it was an uploaded file in /uploads/, optionally attempt to remove it
     if (target?.videoUrl && target.videoUrl.startsWith('/uploads/')) {

@@ -216,7 +216,7 @@ export default function OnboardingPage() {
               Training Portal
             </Link>
             <Link href="/ip-portal" className="hover:text-amber-600 transition-colors">
-              Officer Sign In
+              Sign In
             </Link>
           </div>
         </div>

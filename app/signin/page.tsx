@@ -48,8 +48,8 @@ function SignInContent() {
       const destination = returnAsset
         ? `/assets?asset=${returnAsset}`
         : (returnTab && returnTab !== 'signin' && returnTab !== 'login')
-        ? `/${returnTab}`
-        : '/dashboard'
+          ? `/${returnTab}`
+          : '/dashboard'
       router.replace(destination)
     }
   }, [isInitialized, isAuthenticated, returnTab, returnAsset, router])
@@ -76,8 +76,8 @@ function SignInContent() {
         const destination = returnAsset
           ? `/assets?asset=${returnAsset}`
           : (returnTab && returnTab !== 'signin' && returnTab !== 'login')
-          ? `/${returnTab}`
-          : '/dashboard'
+            ? `/${returnTab}`
+            : '/dashboard'
         router.replace(destination)
       } else {
         setErrorMessage('Invalid credentials. Please verify your email and password.')
@@ -170,10 +170,6 @@ function SignInContent() {
               <span className="text-[#0284C7] dark:text-slate-400 font-normal">Governance System</span>
             </h1>
 
-            <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300 font-normal">
-              Unified registry for intellectual property, broadcast rights, and operational oversight across Loveworld Nation.
-            </p>
-
             <div className="mt-6 space-y-2.5 text-xs text-slate-700 dark:text-slate-300 font-medium">
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="size-4 text-emerald-500 shrink-0" />
@@ -190,14 +186,6 @@ function SignInContent() {
             </div>
           </div>
 
-          <div className="mt-8 pt-6 border-t border-slate-200/80 dark:border-slate-800/80 space-y-1">
-            <div className="text-[11px] text-slate-700 dark:text-slate-300 font-bold">
-              Office of the Executive Minister
-            </div>
-            <div className="text-[10px] text-slate-500 dark:text-slate-400">
-              Submitted to the Office of the Attorney-General
-            </div>
-          </div>
         </div>
 
         {/* Right Form Panel */}
@@ -294,19 +282,6 @@ function SignInContent() {
                 )}
               </button>
             </form>
-
-            {/* Security Notice */}
-            <div className="mt-5">
-              <div className="flex items-start gap-2.5 rounded-xl bg-sky-50/60 dark:bg-white/5 p-3.5 border border-sky-100 dark:border-white/5 text-slate-600 dark:text-slate-400">
-                <ShieldCheck className="size-4 text-[#0284C7] shrink-0 mt-0.5" />
-                <div className="text-[11px] leading-relaxed">
-                  <span className="font-bold text-slate-800 dark:text-slate-200">Authorized Personnel Only</span>
-                  <p className="mt-0.5 text-slate-600 dark:text-slate-400">
-                    Access to this intellectual property registry is strictly restricted to verified ministry staff and designated agency administrators.
-                  </p>
-                </div>
-              </div>
-            </div>
           </div>
 
           <div className="mt-6 pt-4 border-t border-slate-100 dark:border-white/10 text-[11px] text-slate-400 flex items-center justify-between">

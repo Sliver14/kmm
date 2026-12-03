@@ -75,9 +75,8 @@ export default function AuthPage() {
   // Sign Up state
   const [signUpName, setSignUpName] = useState('')
   const [signUpEmail, setSignUpEmail] = useState('')
-  const [signUpAgency, setSignUpAgency] = useState("Children's Ministry")
-  const [customAgency, setCustomAgency] = useState('')
-  const [signUpRole, setSignUpRole] = useState('Child Safeguarding Officer')
+  const [signUpAgency, setSignUpAgency] = useState('')
+  const [signUpRole, setSignUpRole] = useState('')
   const [signUpPassword, setSignUpPassword] = useState('')
   const [showSignUpPassword, setShowSignUpPassword] = useState(false)
 
@@ -247,11 +246,8 @@ export default function AuthPage() {
 
     const name = signUpName.trim()
     const email = signUpEmail.trim().toLowerCase()
-    const agency =
-      signUpAgency === 'Other Ministry / Department'
-        ? customAgency.trim() || 'Ministry Department'
-        : signUpAgency.trim() || "Children's Ministry"
-    const role = signUpRole.trim() || 'Child Safeguarding Officer'
+    const agency = signUpAgency.trim()
+    const role = signUpRole.trim()
     const password = signUpPassword
     const isPortalAdmin = role === 'Portal Admin' || role === 'portal_admin' || email.includes('portaladmin')
     const isAdmin = isPortalAdmin || role.toLowerCase().includes('admin') || email.includes('admin')
@@ -263,6 +259,14 @@ export default function AuthPage() {
     }
     if (!email || !email.includes('@')) {
       setErrorMessage('Please provide a valid ministry email address.')
+      return
+    }
+    if (!agency) {
+      setErrorMessage('Please enter your ministry or department.')
+      return
+    }
+    if (!role) {
+      setErrorMessage('Please enter your officer designation.')
       return
     }
     if (!password || password.length < 6) {
@@ -406,7 +410,7 @@ export default function AuthPage() {
             className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2 text-slate-900 dark:text-white"
             style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}
           >
-            {mode === 'signin' ? 'Officer Sign In' : 'Officer Registration'}
+            {mode === 'signin' ? 'Sign In' : 'Registration'}
           </h1>
 
           <p className="text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-400">
@@ -519,7 +523,7 @@ export default function AuthPage() {
                 <div className="size-5 rounded-full border-2 border-slate-950 border-t-transparent animate-spin" />
               ) : (
                 <>
-                  <span>Sign In &amp; Launch Training Portal</span>
+                  <span>Sign In</span>
                   <ArrowRight className="size-4" />
                 </>
               )}
@@ -569,28 +573,15 @@ export default function AuthPage() {
                 </label>
                 <div className="relative">
                   <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400 dark:text-slate-500 pointer-events-none" />
-                  <select
-                    value={signUpAgency}
-                    onChange={(e) => setSignUpAgency(e.target.value)}
-                    className="w-full h-10 pl-9 pr-3 rounded-xl border font-medium text-xs transition-all outline-hidden appearance-none cursor-pointer bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white focus:border-amber-500 dark:focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 dark:focus:ring-amber-400/20"
-                  >
-                    {MINISTRIES_AND_AGENCIES.map((ag) => (
-                      <option key={ag} value={ag} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                        {ag}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {signUpAgency === 'Other Ministry / Department' && (
                   <input
                     type="text"
-                    value={customAgency}
-                    onChange={(e) => setCustomAgency(e.target.value)}
-                    placeholder="Enter ministry / department name"
+                    value={signUpAgency}
+                    onChange={(e) => setSignUpAgency(e.target.value)}
+                    placeholder="e.g. Children's Ministry, Lovetoons"
                     required
-                    className="w-full h-9 mt-1.5 px-3 rounded-lg border font-medium text-xs transition-all outline-hidden bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 dark:focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 dark:focus:ring-amber-400/20"
+                    className="w-full h-10 pl-9 pr-3 rounded-xl border font-medium text-xs transition-all outline-hidden bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 dark:focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 dark:focus:ring-amber-400/20"
                   />
-                )}
+                </div>
               </div>
 
               <div>
@@ -599,17 +590,14 @@ export default function AuthPage() {
                 </label>
                 <div className="relative">
                   <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400 dark:text-slate-500 pointer-events-none" />
-                  <select
+                  <input
+                    type="text"
                     value={signUpRole}
                     onChange={(e) => setSignUpRole(e.target.value)}
-                    className="w-full h-10 pl-9 pr-3 rounded-xl border font-medium text-xs transition-all outline-hidden appearance-none cursor-pointer bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white focus:border-amber-500 dark:focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 dark:focus:ring-amber-400/20"
-                  >
-                    {STANDARD_ROLES.map((role) => (
-                      <option key={role} value={role} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                        {role}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="e.g. Child Safeguarding Officer"
+                    required
+                    className="w-full h-10 pl-9 pr-3 rounded-xl border font-medium text-xs transition-all outline-hidden bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 dark:focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 dark:focus:ring-amber-400/20"
+                  />
                 </div>
               </div>
             </div>
@@ -648,7 +636,7 @@ export default function AuthPage() {
                 <div className="size-5 rounded-full border-2 border-slate-950 border-t-transparent animate-spin" />
               ) : (
                 <>
-                  <span>Create Account &amp; Begin Accreditation</span>
+                  <span>Create Account</span>
                 </>
               )}
             </button>

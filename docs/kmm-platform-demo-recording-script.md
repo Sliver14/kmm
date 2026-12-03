@@ -182,7 +182,7 @@ flowchart LR
     - Ministry: Select *"Lovetoons Animation"*.
     - Role: Select *"Child Safeguarding Officer"*.
     - Password: Enter secure password.
-    - Click **"Create Account & Begin Accreditation"**.
+    - Click **"Create Account"**.
 - **At `/training-portal`:**
   - Show the newly personalized **Authenticated Profile Widget** in the top navigation header:
     - Initials avatar: *"SA"*.
