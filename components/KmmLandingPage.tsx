@@ -734,7 +734,7 @@ export default function KmmLandingPage() {
               <p className="eyebrow">Our mandate</p>
               <h2 className="text-3xl sm:text-4xl font-extrabold">Eight areas of responsibility</h2>
               <p className="lead">
-                From policy to compliance, these are the areas Kiddies Media Ministry covers on behalf of children's media across the ministry.
+                From policy to compliance, these are the areas Kiddies Media Ministry covers.
               </p>
             </div>
 
@@ -832,9 +832,6 @@ export default function KmmLandingPage() {
             <div className="max-w-2xl space-y-3 mb-12">
               <p className="eyebrow">Operational Directorate &amp; Ministries</p>
               <h2 className="text-3xl sm:text-4xl font-extrabold">Agencies &amp; onboarded departments powering children&apos;s media</h2>
-              <p className="text-sm leading-relaxed text-[var(--kmm-muted)]">
-                Kiddies Media Ministry operates across specialized agencies and onboarded ministry departments governing creative animation, literature, interactive technology, institutional accreditation, and foundational schooling.
-              </p>
             </div>
 
             {/* Lovetoons Anchor */}
@@ -1232,9 +1229,6 @@ export default function KmmLandingPage() {
               <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
                 Onboard your Ministry or Department
               </h2>
-              <p className="text-base text-[var(--kmm-muted)] leading-relaxed">
-                Whether you represent a Church Zone, Children's Ministry department, or media production unit, join the Kiddies Media Ministry ecosystem and get onboarded to the IP Portal. The portal is an important resource for documenting and stewarding children’s media content and related intellectual property.
-              </p>
             </div>
 
             {/* CTA Showcase Card */}

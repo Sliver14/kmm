@@ -27,6 +27,10 @@ import {
   GovernancePillarKey,
   GovernancePillarUpdatePayload,
   ContentProvenance,
+  AIDeclaration,
+  AIScopeOfUse,
+  SourceMaterialProvenance,
+  SourceMaterialType,
 } from '@/types'
 import { useLovetoonsData } from '@/lib/store/DataContext'
 
@@ -63,12 +67,31 @@ export function GovernancePillarModal({
   const [justificationNotes, setJustificationNotes] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Document Attachment State (PDF, DOC, DOCX)
+  // Document Attachment State (PDF, DOC, DOCX, Releases, Consents, Vendor Contracts)
   const [attachedFile, setAttachedFile] = useState<File | null>(null)
   const [docName, setDocName] = useState('')
   const [docSize, setDocSize] = useState('')
   const [docType, setDocType] = useState('PDF')
   const [docNotes, setDocNotes] = useState('')
+  const [docExpiryDate, setDocExpiryDate] = useState('')
+  const [docIsPerpetual, setDocIsPerpetual] = useState(true)
+  const [docMinorTalentAge, setDocMinorTalentAge] = useState('')
+  const [docParentGuardianName, setDocParentGuardianName] = useState('')
+  const [docVendorContractType, setDocVendorContractType] = useState('Animation Studio')
+
+  // Detailed AI Declaration & Source Provenance State
+  const [aiToolsText, setAiToolsText] = useState('')
+  const [aiScopeOfUse, setAiScopeOfUse] = useState<AIScopeOfUse[]>([])
+  const [humanContributionPercent, setHumanContributionPercent] = useState(100)
+  const [humanContributionDescription, setHumanContributionDescription] = useState('')
+  const [externalMaterialIntroduced, setExternalMaterialIntroduced] = useState(false)
+  const [externalMaterialNotes, setExternalMaterialNotes] = useState('')
+  const [promptsSummary, setPromptsSummary] = useState('')
+  const [sourceType, setSourceType] = useState<SourceMaterialType>('Original Creation')
+  const [sourceTitle, setSourceTitle] = useState('')
+  const [originalAuthor, setOriginalAuthor] = useState('')
+  const [adaptationNotes, setAdaptationNotes] = useState('')
+  const [chainOfTitleNotes, setChainOfTitleNotes] = useState('')
 
   // Reset or populate fields whenever activePillar or asset changes
   useEffect(() => {
@@ -91,6 +114,27 @@ export function GovernancePillarModal({
     setDocSize('')
     setDocType('PDF')
     setDocNotes('')
+    setDocExpiryDate('')
+    setDocIsPerpetual(true)
+    setDocMinorTalentAge('')
+    setDocParentGuardianName('')
+    setDocVendorContractType('Animation Studio')
+
+    const existingAI = (asset as any).aiDeclaration as AIDeclaration | undefined
+    setAiToolsText((existingAI?.toolsUsed || []).join(', '))
+    setAiScopeOfUse(existingAI?.scopeOfUse || [])
+    setHumanContributionPercent(existingAI?.humanContributionPercent ?? (asset.contentProvenance === 'AI Assisted' ? 75 : asset.contentProvenance === 'Fully AI' ? 15 : 100))
+    setHumanContributionDescription(existingAI?.humanContributionDescription || '')
+    setExternalMaterialIntroduced(Boolean(existingAI?.externalMaterialIntroduced))
+    setExternalMaterialNotes(existingAI?.externalMaterialNotes || '')
+    setPromptsSummary(existingAI?.promptsSummary || '')
+
+    const existingProv = (asset as any).sourceProvenance as SourceMaterialProvenance | undefined
+    setSourceType(existingProv?.sourceType || 'Original Creation')
+    setSourceTitle(existingProv?.sourceTitle || '')
+    setOriginalAuthor(existingProv?.originalAuthor || '')
+    setAdaptationNotes(existingProv?.adaptationNotes || '')
+    setChainOfTitleNotes(existingProv?.chainOfTitleNotes || '')
   }, [asset, activePillar, isOpen])
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -204,7 +248,31 @@ export function GovernancePillarModal({
       payload.productionLicensees = productionLicensees.trim()
       payload.justification = justificationNotes.trim()
     } else if (activePillar === 'ai_provenance') {
+      const isAI = contentProvenance !== 'Fully Custom'
+      const parsedTools = aiToolsText.split(',').map((t) => t.trim()).filter(Boolean)
       payload.contentProvenance = contentProvenance
+      payload.aiDeclaration = {
+        isAIAssisted: isAI,
+        toolsUsed: isAI ? parsedTools : [],
+        scopeOfUse: isAI ? aiScopeOfUse : [],
+        humanContributionPercent: isAI ? humanContributionPercent : 100,
+        humanContributionDescription:
+          humanContributionDescription.trim() ||
+          (isAI ? 'Human-directed creative production.' : '100% Human-authored original work.'),
+        externalMaterialIntroduced,
+        externalMaterialNotes: externalMaterialIntroduced ? externalMaterialNotes.trim() : undefined,
+        promptsSummary: isAI && promptsSummary.trim() ? promptsSummary.trim() : undefined,
+        complianceSignoff: true,
+        declaredDate: new Date().toISOString().split('T')[0],
+        declaredBy: 'Governance Officer',
+      }
+      payload.sourceProvenance = {
+        sourceType,
+        sourceTitle: sourceTitle.trim() || undefined,
+        originalAuthor: originalAuthor.trim() || undefined,
+        adaptationNotes: adaptationNotes.trim() || undefined,
+        chainOfTitleNotes: chainOfTitleNotes.trim() || undefined,
+      }
       payload.songWriter = songWriter.trim()
       payload.songWriterProvenance = songWriterProvenance
       payload.justification = justificationNotes.trim()
@@ -222,6 +290,11 @@ export function GovernancePillarModal({
         targetScope: 'asset',
         pillarKey: activePillar,
         notes: docNotes.trim() || `Supporting document uploaded for ${currentMeta.title}`,
+        isPerpetual: docIsPerpetual,
+        expiryDate: !docIsPerpetual && docExpiryDate ? docExpiryDate : undefined,
+        minorTalentAge: docType === 'PARENTAL_CONSENT' && docMinorTalentAge ? Number(docMinorTalentAge) : undefined,
+        parentGuardianName: docType === 'PARENTAL_CONSENT' && docParentGuardianName.trim() ? docParentGuardianName.trim() : undefined,
+        vendorContractType: docType === 'VENDOR_CONTRACT' ? docVendorContractType : undefined,
       }
       payload.document = newDoc
     }
@@ -571,6 +644,168 @@ export function GovernancePillarModal({
                   <option value="Fully AI" className="dark:bg-[#1c202c] dark:text-white">Fully AI (Fully Synthesized)</option>
                 </select>
               </div>
+
+              {/* Full AI-Use Declaration Details */}
+              {contentProvenance !== 'Fully Custom' && (
+                <div className="rounded-xl border border-cyan-200/80 dark:border-cyan-800/40 bg-cyan-50/40 dark:bg-cyan-950/20 p-3.5 space-y-2.5">
+                  <div className="font-bold text-cyan-900 dark:text-cyan-300 text-xs">
+                    Detailed AI-Use Declaration
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">AI Tools Used (comma-separated)</label>
+                      <input
+                        type="text"
+                        value={aiToolsText}
+                        onChange={(e) => setAiToolsText(e.target.value)}
+                        placeholder="e.g. Midjourney, ElevenLabs, Suno"
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-white dark:border-white/15 dark:bg-[#141622] dark:text-white px-2.5 text-xs outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">
+                        Human Contribution ({humanContributionPercent}%)
+                      </label>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={humanContributionPercent}
+                        onChange={(e) => setHumanContributionPercent(Number(e.target.value))}
+                        className="w-full accent-cyan-600 cursor-pointer mt-2"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Scope of AI Use</label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          ['concept_art', 'Concept Art'],
+                          ['backgrounds', 'Backgrounds'],
+                          ['voice_synthesis', 'Voice Synthesis'],
+                          ['script_outline', 'Script Outline'],
+                          ['sound_effects', 'Sound Effects'],
+                          ['final_animation', 'Final Animation'],
+                          ['promotional', 'Promotional'],
+                        ] as [AIScopeOfUse, string][]
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() =>
+                            setAiScopeOfUse((prev) =>
+                              prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]
+                            )
+                          }
+                          className={cn(
+                            'px-2 py-1 rounded-md border text-[10px] font-semibold transition cursor-pointer',
+                            aiScopeOfUse.includes(key)
+                              ? 'bg-cyan-600 text-white border-cyan-600'
+                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                          )}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Human Contribution Description</label>
+                    <input
+                      type="text"
+                      value={humanContributionDescription}
+                      onChange={(e) => setHumanContributionDescription(e.target.value)}
+                      placeholder="Describe human creative direction & editing..."
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white dark:border-white/15 dark:bg-[#141622] dark:text-white px-2.5 text-xs outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Prompts / Model Summary</label>
+                    <input
+                      type="text"
+                      value={promptsSummary}
+                      onChange={(e) => setPromptsSummary(e.target.value)}
+                      placeholder="Key prompts or generation parameters..."
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white dark:border-white/15 dark:bg-[#141622] dark:text-white px-2.5 text-xs outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={externalMaterialIntroduced}
+                        onChange={(e) => setExternalMaterialIntroduced(e.target.checked)}
+                        className="rounded border-slate-300 text-cyan-600"
+                      />
+                      <span>External / Third-Party Material Introduced</span>
+                    </label>
+                    {externalMaterialIntroduced && (
+                      <input
+                        type="text"
+                        value={externalMaterialNotes}
+                        onChange={(e) => setExternalMaterialNotes(e.target.value)}
+                        placeholder="Describe external material or training references..."
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-white dark:border-white/15 dark:bg-[#141622] dark:text-white px-2.5 text-xs outline-none"
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Source Material & Chain of Title Provenance */}
+              <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-[#141622] p-3.5 space-y-2.5">
+                <div className="font-bold text-slate-800 dark:text-slate-200 text-xs">
+                  Source Material &amp; Chain of Development
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1 text-[11px]">Source Type</label>
+                    <select
+                      value={sourceType}
+                      onChange={(e) => setSourceType(e.target.value as SourceMaterialType)}
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white dark:border-white/15 dark:bg-slate-900 dark:text-white px-2.5 text-xs outline-none cursor-pointer"
+                    >
+                      <option value="Original Creation">Original Creation</option>
+                      <option value="Scripture Adaptation">Scripture Adaptation</option>
+                      <option value="Ministry Publication Adaptation">Ministry Publication Adaptation</option>
+                      <option value="Derivative Work">Derivative Work</option>
+                      <option value="Historical / Traditional">Historical / Traditional</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1 text-[11px]">Source Title</label>
+                    <input
+                      type="text"
+                      value={sourceTitle}
+                      onChange={(e) => setSourceTitle(e.target.value)}
+                      placeholder="Underlying publication or scripture..."
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white dark:border-white/15 dark:bg-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1 text-[11px]">Original Author</label>
+                    <input
+                      type="text"
+                      value={originalAuthor}
+                      onChange={(e) => setOriginalAuthor(e.target.value)}
+                      placeholder="Original creator / ministry..."
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white dark:border-white/15 dark:bg-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1 text-[11px]">Chain of Title Notes</label>
+                    <input
+                      type="text"
+                      value={chainOfTitleNotes}
+                      onChange={(e) => setChainOfTitleNotes(e.target.value)}
+                      placeholder="Transfer / adaptation notes..."
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white dark:border-white/15 dark:bg-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
@@ -664,6 +899,99 @@ export function GovernancePillarModal({
                   placeholder="Document reference note (e.g. Registered with UK IPO ref #49921, Signed by Ministry Director)..."
                   className="h-9 w-full rounded-xl border border-slate-200 bg-white dark:border-white/15 dark:bg-[#11131c] dark:text-white px-3 text-xs outline-none focus:border-[#2f80ed] placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-2xs"
                 />
+
+                {/* Document Classification, Expiration & Safeguarding Metadata */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Document Category</label>
+                    <select
+                      value={docType}
+                      onChange={(e) => setDocType(e.target.value)}
+                      className="h-9 w-full rounded-xl border border-slate-200 bg-white dark:border-white/15 dark:bg-[#11131c] dark:text-white px-2.5 text-xs outline-none cursor-pointer"
+                    >
+                      <option value="PDF">PDF Document</option>
+                      <option value="DEED">Title Deed / Assignment</option>
+                      <option value="LICENSE">Distribution / Sync License</option>
+                      <option value="TALENT_RELEASE">Performer / Voice Talent Release</option>
+                      <option value="PARENTAL_CONSENT">Parental / Guardian Consent (Minor)</option>
+                      <option value="VENDOR_CONTRACT">Vendor / Studio Contract</option>
+                      <option value="CERT">Official Registration Certificate</option>
+                      <option value="DOCX">Word Agreement (DOCX)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Validity / Expiry</label>
+                      <label className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={docIsPerpetual}
+                          onChange={(e) => setDocIsPerpetual(e.target.checked)}
+                          className="rounded border-slate-300 text-blue-600"
+                        />
+                        <span>Perpetual</span>
+                      </label>
+                    </div>
+                    {docIsPerpetual ? (
+                      <div className="h-9 w-full rounded-xl border border-emerald-200 bg-emerald-50/70 dark:border-emerald-800/40 dark:bg-emerald-950/30 px-3 flex items-center text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        Perpetual Ministry Rights
+                      </div>
+                    ) : (
+                      <input
+                        type="date"
+                        value={docExpiryDate}
+                        onChange={(e) => setDocExpiryDate(e.target.value)}
+                        className="h-9 w-full rounded-xl border border-slate-200 bg-white dark:border-white/15 dark:bg-[#11131c] dark:text-white px-2.5 text-xs outline-none"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {docType === 'PARENTAL_CONSENT' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Minor Talent Age</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={17}
+                        value={docMinorTalentAge}
+                        onChange={(e) => setDocMinorTalentAge(e.target.value)}
+                        placeholder="e.g. 11"
+                        className="h-9 w-full rounded-xl border border-slate-200 bg-white dark:border-white/15 dark:bg-[#11131c] dark:text-white px-2.5 text-xs outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Parent / Legal Guardian Name</label>
+                      <input
+                        type="text"
+                        value={docParentGuardianName}
+                        onChange={(e) => setDocParentGuardianName(e.target.value)}
+                        placeholder="Full name of consenting guardian"
+                        className="h-9 w-full rounded-xl border border-slate-200 bg-white dark:border-white/15 dark:bg-[#11131c] dark:text-white px-2.5 text-xs outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {docType === 'VENDOR_CONTRACT' && (
+                  <div className="pt-1">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Vendor / Studio Contract Type</label>
+                    <select
+                      value={docVendorContractType}
+                      onChange={(e) => setDocVendorContractType(e.target.value)}
+                      className="h-9 w-full rounded-xl border border-slate-200 bg-white dark:border-white/15 dark:bg-[#11131c] dark:text-white px-2.5 text-xs outline-none cursor-pointer"
+                    >
+                      <option value="Animation Studio">Animation Studio</option>
+                      <option value="Freelance Talent NDA">Freelance Talent NDA</option>
+                      <option value="Music Studio">Music Studio</option>
+                      <option value="Software Vendor">Software Vendor</option>
+                      <option value="Printing Press">Printing Press</option>
+                      <option value="General Vendor">General Vendor</option>
+                    </select>
+                  </div>
+                )}
               </div>
             </div>
           )}

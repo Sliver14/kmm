@@ -1,4 +1,4 @@
-import { AssetData, RiskTier, AssetRiskAssessment, RightsRecord, ApprovalRequest, RightsDocument } from '@/types'
+import { AssetData, RiskTier, AssetRiskAssessment, RightsRecord, ApprovalRequest, RightsDocument, PortfolioAlert } from '@/types'
 
 export interface RiskEvaluationContext {
   rightsRecords?: RightsRecord[]
@@ -495,4 +495,188 @@ export function sortDiscontinuedToBottom<T extends { status?: string; production
     if (!aDis && bDis) return -1
     return 0
   })
+}
+
+/**
+ * Determines which authorised offices must review an asset based on risk, IP tier, AI use, and minor talent.
+ */
+export function resolveRequiredReviewOffices(
+  asset: AssetData | undefined,
+  risk: AssetRiskAssessment
+): { office: string; reason: string; tone: 'blue' | 'rose' | 'amber' | 'cyan' }[] {
+  const offices: { office: string; reason: string; tone: 'blue' | 'rose' | 'amber' | 'cyan' }[] = [
+    { office: 'KMM Editorial & Ministry Office', reason: 'Doctrinal & Brand Alignment', tone: 'blue' },
+  ]
+  if (!asset) return offices
+
+  const isHighRisk = risk.level === 'High' || risk.level === 'Critical'
+  const isTier1 = (asset.ipPriorityTier || '').includes('Tier 1')
+  if (isHighRisk || isTier1 || (risk.docCount || 0) === 0) {
+    offices.push({
+      office: 'Legal Counsel Office',
+      reason: isTier1 ? 'Tier 1 Flagship IP Protection' : 'High-Risk / Missing Chain of Title',
+      tone: 'rose',
+    })
+  }
+
+  const hasMinorConsent = (asset.documents || []).some((d) => d.type === 'PARENTAL_CONSENT' || Boolean(d.minorTalentAge))
+  const catLower = (asset.category || '').toLowerCase()
+  if (hasMinorConsent || catLower.includes('digital') || catLower.includes('game') || catLower.includes('animated') || catLower.includes('tv')) {
+    offices.push({
+      office: 'Child Safety & Safeguarding Board',
+      reason: hasMinorConsent ? 'Minor Talent Consent Verification' : 'COPPA & Child Audience Compliance',
+      tone: 'amber',
+    })
+  }
+
+  if (asset.aiDeclaration?.isAIAssisted || (asset.contentProvenance && asset.contentProvenance !== 'Fully Custom')) {
+    offices.push({
+      office: 'AI Governance & Provenance Review',
+      reason: `${asset.contentProvenance || 'AI Assisted'} Disclosure Audit`,
+      tone: 'cyan',
+    })
+  }
+
+  return offices
+}
+
+/**
+ * Proactive Portfolio Monitoring & Alert Engine
+ * Flags missing documentation, uncertain ownership, expiring permissions, unauthorised reuse, and potential duplication.
+ */
+export function detectPortfolioAlerts(
+  assets: AssetData[],
+  rightsRecords?: RightsRecord[],
+  approvals?: ApprovalRequest[]
+): PortfolioAlert[] {
+  const alerts: PortfolioAlert[] = []
+  const now = new Date()
+  const titleMap = new Map<string, AssetData[]>()
+  const codeMap = new Map<string, AssetData[]>()
+
+  for (const asset of assets) {
+    const normTitle = (asset.name || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+    if (normTitle.length >= 4) {
+      titleMap.set(normTitle, [...(titleMap.get(normTitle) || []), asset])
+    }
+    const code = asset.attributes?.isbn || asset.attributes?.isrcCode
+    if (code) {
+      const normCode = String(code).trim().toLowerCase()
+      codeMap.set(normCode, [...(codeMap.get(normCode) || []), asset])
+    }
+
+    const linkedRights = rightsRecords?.find(
+      (r) => r.assetId === asset.id || r.name?.toLowerCase() === asset.name?.toLowerCase()
+    )
+    const allDocs = [...(asset.documents || []), ...(linkedRights?.documents || [])]
+    const risk = getAssetRiskAssessment(asset, rightsRecords, approvals)
+
+    // 1. Missing documentation
+    if (allDocs.length === 0 && !isAssetDiscontinued(asset)) {
+      alerts.push({
+        id: `alert-doc-${asset.id}`,
+        type: 'missing_docs',
+        severity: risk.level === 'Critical' ? 'Critical' : 'High',
+        assetId: asset.id,
+        assetName: asset.name,
+        agency: asset.agency,
+        title: 'Missing Legal Documentation',
+        description: `Zero deeds, licenses, or talent releases on file (${risk.category}).`,
+        actionLabel: 'Upload Deed / Release',
+      })
+    }
+
+    // 2. Uncertain ownership
+    const holder = (asset.rightsHolder || asset.owner || '').toLowerCase()
+    if (!holder || holder === 'unassigned' || holder === 'none' || holder === 'tbd') {
+      alerts.push({
+        id: `alert-own-${asset.id}`,
+        type: 'uncertain_ownership',
+        severity: 'Critical',
+        assetId: asset.id,
+        assetName: asset.name,
+        agency: asset.agency,
+        title: 'Uncertain Ownership / Title Holder',
+        description: 'Asset lacks an assigned sovereign rights holder or executive certificate reference.',
+        actionLabel: 'Assign Legal Owner',
+      })
+    }
+
+    // 3. Expiring permissions
+    for (const doc of allDocs) {
+      if (doc.expiryDate && !doc.isPerpetual) {
+        const exp = new Date(doc.expiryDate)
+        if (!isNaN(exp.getTime())) {
+          const diffDays = Math.ceil((exp.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+          if (diffDays <= 60) {
+            alerts.push({
+              id: `alert-exp-${asset.id}-${doc.id}`,
+              type: 'expiring_permission',
+              severity: diffDays <= 0 ? 'Critical' : 'High',
+              assetId: asset.id,
+              assetName: asset.name,
+              agency: asset.agency,
+              title: diffDays <= 0 ? `Expired Permission: ${doc.name}` : `Permission Expiring in ${diffDays}d`,
+              description: `Document "${doc.name}" (${doc.type}) ${diffDays <= 0 ? 'expired on' : 'expires on'} ${doc.expiryDate}.`,
+              actionLabel: 'Renew Permission',
+            })
+            break
+          }
+        }
+      }
+    }
+
+    // 4. Unauthorised reuse
+    if (asset.unauthorisedReuseFlag?.flagged) {
+      alerts.push({
+        id: `alert-reuse-${asset.id}`,
+        type: 'unauthorised_reuse',
+        severity: 'Critical',
+        assetId: asset.id,
+        assetName: asset.name,
+        agency: asset.agency,
+        title: 'Unauthorised Reuse Reported',
+        description: asset.unauthorisedReuseFlag.notes || 'Potential unauthorised distribution or third-party reuse flagged for takedown.',
+        actionLabel: 'Investigate Reuse',
+      })
+    }
+  }
+
+  // 5. Potential duplication (matching normalized titles or ISBN/ISRC)
+  for (const [, group] of titleMap.entries()) {
+    if (group.length > 1) {
+      for (const dup of group) {
+        alerts.push({
+          id: `alert-dup-${dup.id}`,
+          type: 'potential_duplication',
+          severity: 'Medium',
+          assetId: dup.id,
+          assetName: dup.name,
+          agency: dup.agency,
+          title: 'Potential Title Duplication',
+          description: `Matches ${group.length} registry entries with identical normalized title (${group.map((g) => g.id).join(', ')}).`,
+          actionLabel: 'Verify Registry Entry',
+        })
+      }
+    }
+  }
+  for (const [code, group] of codeMap.entries()) {
+    if (group.length > 1) {
+      for (const dup of group) {
+        alerts.push({
+          id: `alert-code-${dup.id}`,
+          type: 'potential_duplication',
+          severity: 'High',
+          assetId: dup.id,
+          assetName: dup.name,
+          agency: dup.agency,
+          title: 'Duplicate ISBN / ISRC Identifier',
+          description: `Identifier "${code}" is shared across ${group.map((g) => g.id).join(', ')}.`,
+          actionLabel: 'Resolve Identifier',
+        })
+      }
+    }
+  }
+
+  return alerts
 }

@@ -299,6 +299,45 @@ export const initialCategories: CategoryItem[] = [
     supportsEpisodes: false,
     subAssetType: 'versions',
   },
+  {
+    id: 'cat-13',
+    name: 'Scripts & Screenplays',
+    description: 'Production scripts, teleplays, narration manuscripts and stage dialogues',
+    subcategoriesCount: 2,
+    assetsCount: 0,
+    status: 'Active',
+    iconType: 'bible',
+    color: 'bg-[#0ea5e9]',
+    subAssetStructure: 'Versions',
+    supportsEpisodes: false,
+    subAssetType: 'versions',
+  },
+  {
+    id: 'cat-14',
+    name: 'Show / Quiz Formats',
+    description: 'Original television show formats, Bible quiz mechanics and competition rules',
+    subcategoriesCount: 2,
+    assetsCount: 0,
+    status: 'Active',
+    iconType: 'event',
+    color: 'bg-[#d946ef]',
+    subAssetStructure: 'Product → Releases / Versions',
+    supportsEpisodes: false,
+    subAssetType: 'releases',
+  },
+  {
+    id: 'cat-15',
+    name: 'Graphics / Illustration Packs',
+    description: 'Vector art packs, background plates, character turnarounds and UI kits',
+    subcategoriesCount: 2,
+    assetsCount: 0,
+    status: 'Active',
+    iconType: 'character',
+    color: 'bg-[#f43f5e]',
+    subAssetStructure: 'Versions',
+    supportsEpisodes: false,
+    subAssetType: 'versions',
+  },
 ]
 
 export const initialSubcategories: SubcategoryItem[] = [
@@ -353,6 +392,18 @@ export const initialSubcategories: SubcategoryItem[] = [
   // Brand & Guidelines
   { id: 'sub-27', name: 'Master Logo Marks', parentCategory: 'Brand & Guidelines', assetsCount: 1, status: 'Active', iconType: 'other', color: 'bg-[#334155]' },
   { id: 'sub-28', name: 'Network Identity Bibles', parentCategory: 'Brand & Guidelines', assetsCount: 1, status: 'Active', iconType: 'other', color: 'bg-[#334155]' },
+
+  // Scripts & Screenplays
+  { id: 'sub-29', name: 'Series Teleplays', parentCategory: 'Scripts & Screenplays', assetsCount: 0, status: 'Active', iconType: 'bible', color: 'bg-[#0ea5e9]' },
+  { id: 'sub-30', name: 'Feature & Stage Scripts', parentCategory: 'Scripts & Screenplays', assetsCount: 0, status: 'Active', iconType: 'bible', color: 'bg-[#0ea5e9]' },
+
+  // Show / Quiz Formats
+  { id: 'sub-31', name: 'Quiz & Competition Formats', parentCategory: 'Show / Quiz Formats', assetsCount: 0, status: 'Active', iconType: 'event', color: 'bg-[#d946ef]' },
+  { id: 'sub-32', name: 'TV & Live Stage Formats', parentCategory: 'Show / Quiz Formats', assetsCount: 0, status: 'Active', iconType: 'event', color: 'bg-[#d946ef]' },
+
+  // Graphics / Illustration Packs
+  { id: 'sub-33', name: 'Vector & Brand Graphics', parentCategory: 'Graphics / Illustration Packs', assetsCount: 0, status: 'Active', iconType: 'character', color: 'bg-[#f43f5e]' },
+  { id: 'sub-34', name: 'Character Model Sheets', parentCategory: 'Graphics / Illustration Packs', assetsCount: 0, status: 'Active', iconType: 'character', color: 'bg-[#f43f5e]' },
 ]
 
 const rawAssetsData: AssetData[] = [

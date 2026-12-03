@@ -37,6 +37,7 @@ import {
   PortfolioRiskMetrics,
   sortDiscontinuedToBottom,
   isAssetDiscontinued,
+  detectPortfolioAlerts,
 } from '@/lib/risk'
 import {
   getCategoryComplianceProfile,
@@ -77,6 +78,10 @@ import {
   GovernanceChecksMap,
   ContentProvenance,
   GovernancePillarKey,
+  IPPriorityTier,
+  AIScopeOfUse,
+  SourceMaterialType,
+  PortfolioAlertType,
 } from '@/types'
 
 export const tabToPath: Record<string, string> = {
@@ -1624,6 +1629,10 @@ function Dashboard({
     let tier4Count = 0
     let aiAssistedCount = 0
     let humanOnlyCount = 0
+    let commercialSum = 0
+    let highCommercialCount = 0
+    let sovereignTitleCount = 0
+    let reachSpecifiedCount = 0
 
     for (const a of assets) {
       const tier = a.ipPriorityTier || ''
@@ -1637,6 +1646,18 @@ function Dashboard({
       } else {
         humanOnlyCount++
       }
+
+      const cScore = a.commercialPotentialScore || 3
+      commercialSum += cScore
+      if (cScore >= 4) highCommercialCount++
+
+      const holder = (a.rightsHolder || a.owner || '').toLowerCase()
+      if (holder && holder !== 'unassigned' && holder !== 'none' && holder !== 'tbd') {
+        sovereignTitleCount++
+      }
+      if (a.estimatedAudienceReach && a.estimatedAudienceReach.trim() !== '') {
+        reachSpecifiedCount++
+      }
     }
 
     const total = Math.max(1, assets.length)
@@ -1649,9 +1670,24 @@ function Dashboard({
       humanOnlyCount,
       aiPct: Math.round((aiAssistedCount / total) * 100),
       humanPct: Math.round((humanOnlyCount / total) * 100),
+      avgCommercialScore: (commercialSum / total).toFixed(1),
+      highCommercialCount,
+      sovereignTitleRatio: ((sovereignTitleCount / total) * 100).toFixed(1),
+      reachSpecifiedCount,
       total,
     }
   }, [assets])
+
+  // Proactive Monitoring & Alerts
+  const [alertFilter, setAlertFilter] = useState<'all' | PortfolioAlertType>('all')
+  const portfolioAlerts = useMemo(
+    () => detectPortfolioAlerts(assets, rightsRecords, approvals),
+    [assets, rightsRecords, approvals]
+  )
+  const filteredPortfolioAlerts = useMemo(
+    () => (alertFilter === 'all' ? portfolioAlerts : portfolioAlerts.filter((al) => al.type === alertFilter)),
+    [portfolioAlerts, alertFilter]
+  )
 
   // 4 Core Legal Governance Pillars for KMM Intellectual Property
   const governancePillars = useMemo(() => {
@@ -2601,39 +2637,116 @@ function Dashboard({
                 </div>
               </div>
 
-              {/* Protection Gap Diagnostic Heatmap */}
+              {/* Protection Gap Diagnostic Heatmap (Live Calculated) */}
               <div className="p-4 rounded-2xl border border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-[#14161f]/50 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                    Institutional Protection Gap Health
+                    Institutional Protection Gap Health (Live)
                   </span>
                   <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200/60 dark:border-emerald-800/40">
-                    94.8% Sovereign Title Ratio
+                    {portfolioIntelligence.sovereignTitleRatio}% Sovereign Title Ratio
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
                   <div className="p-2.5 rounded-xl bg-white dark:bg-[#1c202c] border border-slate-100 dark:border-white/10 space-y-1">
                     <div className="text-[10px] text-slate-400 font-semibold">Title Deeds</div>
-                    <div className="text-base font-extrabold text-emerald-600 dark:text-emerald-400">98.4%</div>
-                    <div className="text-[9px] text-slate-400">Vested in Minister</div>
+                    <div className="text-base font-extrabold text-emerald-600 dark:text-emerald-400">{governancePillars[0]?.pct ?? 0}%</div>
+                    <div className="text-[9px] text-slate-400">{governancePillars[0]?.count ?? 0} of {portfolioIntelligence.total} assets</div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-white dark:bg-[#1c202c] border border-slate-100 dark:border-white/10 space-y-1">
                     <div className="text-[10px] text-slate-400 font-semibold">Talent Releases</div>
-                    <div className="text-base font-extrabold text-blue-600 dark:text-blue-400">92.1%</div>
-                    <div className="text-[9px] text-slate-400">Guardian Consented</div>
+                    <div className="text-base font-extrabold text-blue-600 dark:text-blue-400">{governancePillars[1]?.pct ?? 0}%</div>
+                    <div className="text-[9px] text-slate-400">{governancePillars[1]?.count ?? 0} cleared</div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-white dark:bg-[#1c202c] border border-slate-100 dark:border-white/10 space-y-1">
                     <div className="text-[10px] text-slate-400 font-semibold">Trademarks</div>
-                    <div className="text-base font-extrabold text-purple-600 dark:text-purple-400">94.0%</div>
-                    <div className="text-[9px] text-slate-400">Classes 9, 16, 28/41</div>
+                    <div className="text-base font-extrabold text-purple-600 dark:text-purple-400">{governancePillars[2]?.pct ?? 0}%</div>
+                    <div className="text-[9px] text-slate-400">{governancePillars[2]?.count ?? 0} protected</div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-white dark:bg-[#1c202c] border border-slate-100 dark:border-white/10 space-y-1">
                     <div className="text-[10px] text-slate-400 font-semibold">Worldwide Rights</div>
-                    <div className="text-base font-extrabold text-cyan-600 dark:text-cyan-400">100%</div>
-                    <div className="text-[9px] text-slate-400">Global Syndication</div>
+                    <div className="text-base font-extrabold text-cyan-600 dark:text-cyan-400">{governancePillars[3]?.pct ?? 0}%</div>
+                    <div className="text-[9px] text-slate-400">Avg Commercial: {portfolioIntelligence.avgCommercialScore}/5</div>
                   </div>
                 </div>
+              </div>
+
+              {/* Proactive Monitoring & Alerts Center */}
+              <div className="p-4 rounded-2xl border border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-[#14161f]/50 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="size-4 text-amber-500" />
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                      Proactive Monitoring &amp; Protection Alerts ({portfolioAlerts.length})
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {(
+                      [
+                        ['all', 'All'],
+                        ['missing_docs', 'Missing Docs'],
+                        ['uncertain_ownership', 'Ownership'],
+                        ['expiring_permission', 'Expiring'],
+                        ['unauthorised_reuse', 'Reuse'],
+                        ['potential_duplication', 'Duplicates'],
+                      ] as ['all' | PortfolioAlertType, string][]
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setAlertFilter(key)}
+                        className={cn(
+                          'px-2 py-0.5 rounded-full text-[10px] font-semibold border transition cursor-pointer',
+                          alertFilter === key
+                            ? 'bg-[#09245a] text-white border-[#09245a]'
+                            : 'bg-white dark:bg-[#1c202c] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {filteredPortfolioAlerts.length > 0 ? (
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {filteredPortfolioAlerts.slice(0, 8).map((al) => (
+                      <div
+                        key={al.id}
+                        onClick={() => setActiveNav && setActiveNav('Assets', al.assetId)}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#1c202c] p-2.5 text-xs hover:border-blue-300 transition cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={cn(
+                                'px-1.5 py-0.5 rounded text-[9px] font-bold uppercase',
+                                al.severity === 'Critical'
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : al.severity === 'High'
+                                  ? 'bg-amber-100 text-amber-700'
+                                  : 'bg-blue-100 text-blue-700'
+                              )}
+                            >
+                              {al.severity}
+                            </span>
+                            <span className="font-bold text-slate-900 dark:text-white truncate">{al.title}</span>
+                            <span className="text-[10px] text-slate-400 truncate">• {al.assetName}</span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{al.description}</p>
+                        </div>
+                        <span className="shrink-0 text-[10px] font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                          {al.actionLabel} &rarr;
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold py-2">
+                    No active alerts in this category.
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -2958,6 +3071,22 @@ function AssetsPage({
     docSize: string
     docType: string
     docNotes: string
+    ipPriorityTier: IPPriorityTier
+    commercialPotentialScore: number
+    estimatedAudienceReach: string
+    sourceType: SourceMaterialType
+    sourceTitle: string
+    originalAuthor: string
+    adaptationNotes: string
+    chainOfTitleNotes: string
+    isAIAssisted: boolean
+    aiToolsText: string
+    aiScopeOfUse: AIScopeOfUse[]
+    humanContributionPercent: number
+    humanContributionDescription: string
+    externalMaterialIntroduced: boolean
+    externalMaterialNotes: string
+    promptsSummary: string
   }>({
     name: '',
     category: categories[0]?.name || 'Animated Programme',
@@ -2985,6 +3114,22 @@ function AssetsPage({
     docSize: '',
     docType: 'PDF',
     docNotes: '',
+    ipPriorityTier: 'Tier 2 - Core Ministry',
+    commercialPotentialScore: 3,
+    estimatedAudienceReach: '',
+    sourceType: 'Original Creation',
+    sourceTitle: '',
+    originalAuthor: '',
+    adaptationNotes: '',
+    chainOfTitleNotes: '',
+    isAIAssisted: false,
+    aiToolsText: '',
+    aiScopeOfUse: [],
+    humanContributionPercent: 100,
+    humanContributionDescription: '',
+    externalMaterialIntroduced: false,
+    externalMaterialNotes: '',
+    promptsSummary: '',
   })
 
   // Automatically bind form entity and contributor agency to authenticated session (Zero-Selection)
@@ -3127,12 +3272,41 @@ function AssetsPage({
       productionLicensees: 'Lovetoons Animation Studio, Kiddies Media Ministry Publishing, LoveWorld Media',
       territory: 'Worldwide / Global',
       territoryClearanceStatus: 'Cleared Global',
-      contentProvenance: 'Fully Custom',
+      contentProvenance: newAssetForm.isAIAssisted ? (newAssetForm.humanContributionPercent <= 20 ? 'Fully AI' : 'AI Assisted') : 'Fully Custom',
       songWriter: newAssetForm.category.toLowerCase().includes('audio') || newAssetForm.category.toLowerCase().includes('music') ? 'Kiddies Media Ministry Music Ministry (Staff Composer)' : '',
       songWriterProvenance: 'Fully Custom',
       description: newAssetForm.description.trim(),
       tags: tagList.length > 0 ? tagList : [newAssetForm.category],
       documents: initialDocs,
+      ipPriorityTier: newAssetForm.ipPriorityTier,
+      commercialPotentialScore: newAssetForm.commercialPotentialScore,
+      estimatedAudienceReach: newAssetForm.estimatedAudienceReach.trim() || undefined,
+      aiDeclaration: {
+        isAIAssisted: newAssetForm.isAIAssisted,
+        toolsUsed: newAssetForm.isAIAssisted
+          ? newAssetForm.aiToolsText.split(',').map((t) => t.trim()).filter(Boolean)
+          : [],
+        scopeOfUse: newAssetForm.isAIAssisted ? newAssetForm.aiScopeOfUse : [],
+        humanContributionPercent: newAssetForm.isAIAssisted ? newAssetForm.humanContributionPercent : 100,
+        humanContributionDescription:
+          newAssetForm.humanContributionDescription.trim() ||
+          (newAssetForm.isAIAssisted
+            ? 'Human-directed creative production.'
+            : '100% Human-authored original work.'),
+        externalMaterialIntroduced: newAssetForm.externalMaterialIntroduced,
+        externalMaterialNotes: newAssetForm.externalMaterialIntroduced ? newAssetForm.externalMaterialNotes.trim() : undefined,
+        promptsSummary: newAssetForm.isAIAssisted && newAssetForm.promptsSummary.trim() ? newAssetForm.promptsSummary.trim() : undefined,
+        complianceSignoff: true,
+        declaredDate: new Date().toISOString().split('T')[0],
+        declaredBy: currentUser.name,
+      },
+      sourceProvenance: {
+        sourceType: newAssetForm.sourceType,
+        sourceTitle: newAssetForm.sourceTitle.trim() || undefined,
+        originalAuthor: newAssetForm.originalAuthor.trim() || undefined,
+        adaptationNotes: newAssetForm.adaptationNotes.trim() || undefined,
+        chainOfTitleNotes: newAssetForm.chainOfTitleNotes.trim() || undefined,
+      },
     })
 
     setIsAddModalOpen(false)
@@ -3163,6 +3337,22 @@ function AssetsPage({
       docType: 'CERT',
       docNotes: '',
       attributes: {},
+      ipPriorityTier: 'Tier 2 - Core Ministry',
+      commercialPotentialScore: 3,
+      estimatedAudienceReach: '',
+      sourceType: 'Original Creation',
+      sourceTitle: '',
+      originalAuthor: '',
+      adaptationNotes: '',
+      chainOfTitleNotes: '',
+      isAIAssisted: false,
+      aiToolsText: '',
+      aiScopeOfUse: [],
+      humanContributionPercent: 100,
+      humanContributionDescription: '',
+      externalMaterialIntroduced: false,
+      externalMaterialNotes: '',
+      promptsSummary: '',
     })
   }
 
@@ -4037,6 +4227,170 @@ function AssetsPage({
                       </div>
                     </div>
                   </div>
+                </div>
+                {/* IP Priority Classification & Portfolio Reach */}
+                <div className="rounded-xl border border-amber-200/80 dark:border-amber-800/40 bg-amber-50/40 dark:bg-amber-950/20 p-3.5 space-y-2.5">
+                  <div className="font-bold text-amber-900 dark:text-amber-300 text-xs flex items-center gap-1.5">
+                    <ShieldAlert className="size-3.5 text-amber-600" />
+                    <span>IP Priority Classification &amp; Portfolio Reach</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">IP Priority Tier</label>
+                      <select
+                        value={newAssetForm.ipPriorityTier}
+                        onChange={(e) => setNewAssetForm((prev) => ({ ...prev, ipPriorityTier: e.target.value as IPPriorityTier }))}
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-white px-2 text-xs outline-none cursor-pointer"
+                      >
+                        <option value="Tier 1 - Sovereign Flagship">Tier 1 - Sovereign Flagship</option>
+                        <option value="Tier 2 - Core Ministry">Tier 2 - Core Ministry</option>
+                        <option value="Tier 3 - Supporting / Seasonal">Tier 3 - Supporting / Seasonal</option>
+                        <option value="Tier 4 - Regional / Local">Tier 4 - Regional / Local</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Commercial Potential (1–5)</label>
+                      <select
+                        value={newAssetForm.commercialPotentialScore}
+                        onChange={(e) => setNewAssetForm((prev) => ({ ...prev, commercialPotentialScore: Number(e.target.value) }))}
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-white px-2 text-xs outline-none cursor-pointer"
+                      >
+                        <option value={5}>5 — High Global Commercial Value</option>
+                        <option value={4}>4 — Strong Licensing Potential</option>
+                        <option value={3}>3 — Standard Ministry Distribution</option>
+                        <option value={2}>2 — Limited / Niche</option>
+                        <option value={1}>1 — Internal / Archival Only</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Estimated Audience Reach</label>
+                      <input
+                        type="text"
+                        value={newAssetForm.estimatedAudienceReach}
+                        onChange={(e) => setNewAssetForm((prev) => ({ ...prev, estimatedAudienceReach: e.target.value }))}
+                        placeholder="e.g. 2.5M+ Children"
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Source Material & Provenance */}
+                <div className="rounded-xl border border-blue-200/80 dark:border-blue-800/40 bg-blue-50/40 dark:bg-blue-950/20 p-3.5 space-y-2.5">
+                  <div className="font-bold text-[#09245a] dark:text-blue-300 text-xs">
+                    Source Material &amp; Chain of Development
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Source Material Type</label>
+                      <select
+                        value={newAssetForm.sourceType}
+                        onChange={(e) => setNewAssetForm((prev) => ({ ...prev, sourceType: e.target.value as SourceMaterialType }))}
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-white px-2 text-xs outline-none cursor-pointer"
+                      >
+                        <option value="Original Creation">Original Creation</option>
+                        <option value="Scripture Adaptation">Scripture Adaptation</option>
+                        <option value="Ministry Publication Adaptation">Ministry Publication Adaptation</option>
+                        <option value="Derivative Work">Derivative Work</option>
+                        <option value="Historical / Traditional">Historical / Traditional</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Source Title / Reference</label>
+                      <input
+                        type="text"
+                        value={newAssetForm.sourceTitle}
+                        onChange={(e) => setNewAssetForm((prev) => ({ ...prev, sourceTitle: e.target.value }))}
+                        placeholder="e.g. Rhapsody for Kids Vol. 4"
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Original Author / Creator</label>
+                      <input
+                        type="text"
+                        value={newAssetForm.originalAuthor}
+                        onChange={(e) => setNewAssetForm((prev) => ({ ...prev, originalAuthor: e.target.value }))}
+                        placeholder="Original creator or ministry..."
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Chain of Title Notes</label>
+                      <input
+                        type="text"
+                        value={newAssetForm.chainOfTitleNotes}
+                        onChange={(e) => setNewAssetForm((prev) => ({ ...prev, chainOfTitleNotes: e.target.value }))}
+                        placeholder="Transfer / adaptation notes..."
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* AI-Use Declaration */}
+                <div className="rounded-xl border border-cyan-200/80 dark:border-cyan-800/40 bg-cyan-50/40 dark:bg-cyan-950/20 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="font-bold text-cyan-900 dark:text-cyan-300 text-xs flex items-center gap-1.5">
+                      <Sparkles className="size-3.5 text-cyan-600" />
+                      <span>AI-Use Declaration</span>
+                    </div>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={newAssetForm.isAIAssisted}
+                        onChange={(e) =>
+                          setNewAssetForm((prev) => ({
+                            ...prev,
+                            isAIAssisted: e.target.checked,
+                            humanContributionPercent: e.target.checked ? 75 : 100,
+                          }))
+                        }
+                        className="rounded border-slate-300 text-cyan-600"
+                      />
+                      <span>AI Tools Used</span>
+                    </label>
+                  </div>
+                  {newAssetForm.isAIAssisted && (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                          <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">AI Tools (comma-separated)</label>
+                          <input
+                            type="text"
+                            value={newAssetForm.aiToolsText}
+                            onChange={(e) => setNewAssetForm((prev) => ({ ...prev, aiToolsText: e.target.value }))}
+                            placeholder="e.g. Midjourney, Suno, ElevenLabs"
+                            className="h-8 w-full rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">
+                            Human Contribution ({newAssetForm.humanContributionPercent}%)
+                          </label>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={5}
+                            value={newAssetForm.humanContributionPercent}
+                            onChange={(e) => setNewAssetForm((prev) => ({ ...prev, humanContributionPercent: Number(e.target.value) }))}
+                            className="w-full accent-cyan-600 cursor-pointer mt-1.5"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Human Contribution &amp; Prompts Summary</label>
+                        <input
+                          type="text"
+                          value={newAssetForm.humanContributionDescription}
+                          onChange={(e) => setNewAssetForm((prev) => ({ ...prev, humanContributionDescription: e.target.value }))}
+                          placeholder="Describe human creative direction & key prompts..."
+                          className="h-8 w-full rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

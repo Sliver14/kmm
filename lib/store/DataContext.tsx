@@ -1341,6 +1341,38 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const updateAsset = useCallback(
     (asset: AssetData) => {
+      const existing = masterAssets.find((a) => a.id === asset.id)
+      const changedFields: string[] = []
+      if (existing) {
+        const trackedKeys: (keyof AssetData)[] = [
+          'name',
+          'category',
+          'status',
+          'reviewStatus',
+          'productionStatus',
+          'rightsHolder',
+          'ipPriorityTier',
+          'territory',
+          'trademarkStatus',
+          'contentProvenance',
+          'version',
+        ]
+        for (const k of trackedKeys) {
+          if (asset[k] !== undefined && asset[k] !== existing[k]) {
+            changedFields.push(`${String(k)}: "${String(existing[k] ?? '—')}" → "${String(asset[k] ?? '—')}"`)
+          }
+        }
+        if (asset.aiDeclaration && JSON.stringify(asset.aiDeclaration) !== JSON.stringify(existing.aiDeclaration)) {
+          changedFields.push('aiDeclaration updated')
+        }
+        if (asset.sourceProvenance && JSON.stringify(asset.sourceProvenance) !== JSON.stringify(existing.sourceProvenance)) {
+          changedFields.push('sourceProvenance updated')
+        }
+        if (asset.unauthorisedReuseFlag?.flagged !== existing.unauthorisedReuseFlag?.flagged) {
+          changedFields.push(asset.unauthorisedReuseFlag?.flagged ? 'unauthorisedReuseFlagged' : 'unauthorisedReuseCleared')
+        }
+      }
+
       setMasterAssets((prev) =>
         prev.map((a) => (a.id === asset.id ? enrichAssetWithInstitutionalData({ ...a, ...asset, agency: asset.agency || a.agency, unit: asset.agency || a.agency }) : a))
       )
@@ -1350,9 +1382,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify(asset),
       }).catch(console.error)
 
+      const diffSummary = changedFields.length > 0 ? `Changed [${changedFields.join('; ')}]` : 'Metadata / specifications updated'
+
       addActivity(
         `Updated asset specifications: ${asset.name}`,
-        `Modified by ${currentUser.name} (${asset.agency || currentUser.agency})`,
+        `Modified by ${currentUser.name} • ${diffSummary}`,
         'link',
         'bg-slate-100 text-slate-700',
         asset.agency || currentUser.agency,
@@ -1360,12 +1394,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           assetId: asset.id,
           assetName: asset.name,
           actionType: 'UPDATE',
-          details: `Asset details, metadata, or status updated for ${asset.name} (${asset.id}).`,
+          details: `${diffSummary} for ${asset.name} (${asset.id}).`,
         }
       )
       showToast(`Asset "${asset.name}" updated.`)
     },
-    [currentUser, addActivity, showToast]
+    [masterAssets, currentUser, addActivity, showToast]
   )
 
   const deleteAsset = useCallback(
@@ -1491,6 +1525,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         ...(payload.territory !== undefined ? { territory: payload.territory } : {}),
         ...(payload.territoryClearanceStatus ? { territoryClearanceStatus: payload.territoryClearanceStatus } : { territoryClearanceStatus: 'Pending Clearance' }),
         ...(payload.contentProvenance ? { contentProvenance: payload.contentProvenance } : {}),
+        ...(payload.aiDeclaration ? { aiDeclaration: payload.aiDeclaration } : {}),
+        ...(payload.sourceProvenance ? { sourceProvenance: payload.sourceProvenance } : {}),
         ...(payload.songWriter !== undefined ? { songWriter: payload.songWriter } : {}),
         ...(payload.songWriterProvenance ? { songWriterProvenance: payload.songWriterProvenance } : {}),
       }

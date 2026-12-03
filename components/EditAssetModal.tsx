@@ -1,9 +1,20 @@
 'use client'
 
 import React, { useState, useMemo } from 'react'
-import { X, Check, UploadCloud, Plus, Trash2, Image as ImageIcon, Building2 } from 'lucide-react'
+import { X, Check, UploadCloud, Plus, Trash2, Image as ImageIcon, Building2, ShieldAlert, Sparkles, GitBranch } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { AssetData, CategoryItem, SubcategoryItem, Agency, AssetContributor } from '@/types'
+import {
+  AssetData,
+  CategoryItem,
+  SubcategoryItem,
+  Agency,
+  AssetContributor,
+  IPPriorityTier,
+  AIDeclaration,
+  AIScopeOfUse,
+  SourceMaterialProvenance,
+  SourceMaterialType,
+} from '@/types'
 import { isEpisodeCategory, getCategoryGovernance } from '@/lib/categoryGovernance'
 
 const DEFAULT_AGENCIES: Agency[] = [
@@ -45,6 +56,53 @@ export function EditAssetModal({
   const [posterUrl, setPosterUrl] = useState(asset.posterUrl || '')
   const [contributors, setContributors] = useState<AssetContributor[]>(asset.contributors || [])
   const [attributes, setAttributes] = useState<Record<string, any>>(asset.attributes || {})
+
+  // IP Priority & Portfolio Intelligence
+  const [ipPriorityTier, setIpPriorityTier] = useState<IPPriorityTier>(
+    asset.ipPriorityTier || 'Tier 2 - Core Ministry'
+  )
+  const [commercialPotentialScore, setCommercialPotentialScore] = useState<number>(
+    asset.commercialPotentialScore || 3
+  )
+  const [estimatedAudienceReach, setEstimatedAudienceReach] = useState<string>(
+    asset.estimatedAudienceReach || ''
+  )
+
+  // Source & Provenance
+  const [sourceType, setSourceType] = useState<SourceMaterialType>(
+    asset.sourceProvenance?.sourceType || 'Original Creation'
+  )
+  const [sourceTitle, setSourceTitle] = useState(asset.sourceProvenance?.sourceTitle || '')
+  const [originalAuthor, setOriginalAuthor] = useState(asset.sourceProvenance?.originalAuthor || '')
+  const [scriptureReference, setScriptureReference] = useState(asset.sourceProvenance?.scriptureReference || '')
+  const [adaptationNotes, setAdaptationNotes] = useState(asset.sourceProvenance?.adaptationNotes || '')
+  const [chainOfTitleNotes, setChainOfTitleNotes] = useState(asset.sourceProvenance?.chainOfTitleNotes || '')
+
+  // AI-Use Declaration
+  const [isAIAssisted, setIsAIAssisted] = useState<boolean>(
+    Boolean(asset.aiDeclaration?.isAIAssisted || asset.contentProvenance === 'AI Assisted' || asset.contentProvenance === 'Fully AI')
+  )
+  const [aiToolsText, setAiToolsText] = useState<string>(
+    (asset.aiDeclaration?.toolsUsed || []).join(', ')
+  )
+  const [aiScopeOfUse, setAiScopeOfUse] = useState<AIScopeOfUse[]>(
+    asset.aiDeclaration?.scopeOfUse || []
+  )
+  const [humanContributionPercent, setHumanContributionPercent] = useState<number>(
+    asset.aiDeclaration?.humanContributionPercent ?? (asset.aiDeclaration?.isAIAssisted ? 75 : 100)
+  )
+  const [humanContributionDescription, setHumanContributionDescription] = useState<string>(
+    asset.aiDeclaration?.humanContributionDescription || ''
+  )
+  const [externalMaterialIntroduced, setExternalMaterialIntroduced] = useState<boolean>(
+    Boolean(asset.aiDeclaration?.externalMaterialIntroduced)
+  )
+  const [externalMaterialNotes, setExternalMaterialNotes] = useState<string>(
+    asset.aiDeclaration?.externalMaterialNotes || ''
+  )
+  const [promptsSummary, setPromptsSummary] = useState<string>(
+    asset.aiDeclaration?.promptsSummary || ''
+  )
 
   // New contributor state
   const [newContribName, setNewContribName] = useState('')
@@ -108,6 +166,38 @@ export function EditAssetModal({
       })
     }
 
+    const parsedTools = aiToolsText
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean)
+
+    const updatedAI: AIDeclaration = {
+      isAIAssisted,
+      toolsUsed: isAIAssisted ? parsedTools : [],
+      scopeOfUse: isAIAssisted ? aiScopeOfUse : [],
+      humanContributionPercent: isAIAssisted ? humanContributionPercent : 100,
+      humanContributionDescription:
+        humanContributionDescription.trim() ||
+        (isAIAssisted
+          ? 'Human-directed creative assembly and editorial supervision.'
+          : '100% Human-authored creative production.'),
+      externalMaterialIntroduced,
+      externalMaterialNotes: externalMaterialIntroduced ? externalMaterialNotes.trim() : undefined,
+      promptsSummary: isAIAssisted && promptsSummary.trim() ? promptsSummary.trim() : undefined,
+      complianceSignoff: true,
+      declaredDate: asset.aiDeclaration?.declaredDate || new Date().toISOString().split('T')[0],
+      declaredBy: asset.aiDeclaration?.declaredBy || 'Portal Officer',
+    }
+
+    const updatedProvenance: SourceMaterialProvenance = {
+      sourceType,
+      sourceTitle: sourceTitle.trim() || undefined,
+      originalAuthor: originalAuthor.trim() || undefined,
+      scriptureReference: scriptureReference.trim() || undefined,
+      adaptationNotes: adaptationNotes.trim() || undefined,
+      chainOfTitleNotes: chainOfTitleNotes.trim() || undefined,
+    }
+
     onSave({
       name: name.trim(),
       category,
@@ -119,6 +209,12 @@ export function EditAssetModal({
       tags: tagList,
       posterUrl: posterUrl.trim() ? posterUrl.trim() : undefined,
       contributors,
+      ipPriorityTier,
+      commercialPotentialScore,
+      estimatedAudienceReach: estimatedAudienceReach.trim() || undefined,
+      contentProvenance: isAIAssisted ? (humanContributionPercent <= 20 ? 'Fully AI' : 'AI Assisted') : 'Fully Custom',
+      aiDeclaration: updatedAI,
+      sourceProvenance: updatedProvenance,
       attributes: Object.keys(cleanedAttributes).length > 0 ? cleanedAttributes : undefined,
     })
   }
@@ -672,6 +768,260 @@ export function EditAssetModal({
                       className="h-8 w-full rounded-md border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 text-xs outline-none"
                     />
                   </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* IP Priority Classification & Portfolio Reach */}
+          <div className="rounded-2xl border border-amber-200/80 dark:border-amber-800/40 bg-amber-50/40 dark:bg-amber-950/20 p-3.5 space-y-3">
+            <div className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-300 text-xs">
+              <ShieldAlert className="size-4 text-amber-600" />
+              <span>IP Priority Classification &amp; Portfolio Reach</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">IP Priority Tier</label>
+                <select
+                  value={ipPriorityTier}
+                  onChange={(e) => setIpPriorityTier(e.target.value as IPPriorityTier)}
+                  className="h-8 w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2 text-xs outline-none cursor-pointer"
+                >
+                  <option value="Tier 1 - Sovereign Flagship">Tier 1 - Sovereign Flagship</option>
+                  <option value="Tier 2 - Core Ministry">Tier 2 - Core Ministry</option>
+                  <option value="Tier 3 - Supporting / Seasonal">Tier 3 - Supporting / Seasonal</option>
+                  <option value="Tier 4 - Regional / Local">Tier 4 - Regional / Local</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Commercial Potential (1–5)</label>
+                <select
+                  value={commercialPotentialScore}
+                  onChange={(e) => setCommercialPotentialScore(Number(e.target.value))}
+                  className="h-8 w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2 text-xs outline-none cursor-pointer"
+                >
+                  <option value={5}>5 — High Global Commercial Value</option>
+                  <option value={4}>4 — Strong Licensing Potential</option>
+                  <option value={3}>3 — Standard Ministry Distribution</option>
+                  <option value={2}>2 — Limited / Niche</option>
+                  <option value={1}>1 — Internal / Archival Only</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Estimated Audience Reach</label>
+                <input
+                  type="text"
+                  value={estimatedAudienceReach}
+                  onChange={(e) => setEstimatedAudienceReach(e.target.value)}
+                  placeholder="e.g. 2.5M+ Children Globally"
+                  className="h-8 w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Ownership & Source Material Provenance */}
+          <div className="rounded-2xl border border-blue-200/80 dark:border-blue-800/40 bg-blue-50/40 dark:bg-blue-950/20 p-3.5 space-y-3">
+            <div className="flex items-center gap-2 font-bold text-[#09245a] dark:text-blue-300 text-xs">
+              <GitBranch className="size-4 text-blue-600" />
+              <span>Source Material &amp; Chain of Development Provenance</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Source Material Type</label>
+                <select
+                  value={sourceType}
+                  onChange={(e) => setSourceType(e.target.value as SourceMaterialType)}
+                  className="h-8 w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2 text-xs outline-none cursor-pointer"
+                >
+                  <option value="Original Creation">Original Creation</option>
+                  <option value="Scripture Adaptation">Scripture Adaptation</option>
+                  <option value="Ministry Publication Adaptation">Ministry Publication Adaptation</option>
+                  <option value="Derivative Work">Derivative Work</option>
+                  <option value="Historical / Traditional">Historical / Traditional</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Source Title / Reference</label>
+                <input
+                  type="text"
+                  value={sourceTitle}
+                  onChange={(e) => setSourceTitle(e.target.value)}
+                  placeholder="e.g. Rhapsody of Realities for Kids Vol. 4"
+                  className="h-8 w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Original Author / Creator</label>
+                <input
+                  type="text"
+                  value={originalAuthor}
+                  onChange={(e) => setOriginalAuthor(e.target.value)}
+                  placeholder="e.g. LoveWorld Publishing / Staff Writer"
+                  className="h-8 w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Scripture Reference (if applicable)</label>
+                <input
+                  type="text"
+                  value={scriptureReference}
+                  onChange={(e) => setScriptureReference(e.target.value)}
+                  placeholder="e.g. 1 Samuel 17"
+                  className="h-8 w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Adaptation Notes</label>
+                <input
+                  type="text"
+                  value={adaptationNotes}
+                  onChange={(e) => setAdaptationNotes(e.target.value)}
+                  placeholder="How source material was adapted..."
+                  className="h-8 w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Chain of Title Notes</label>
+                <input
+                  type="text"
+                  value={chainOfTitleNotes}
+                  onChange={(e) => setChainOfTitleNotes(e.target.value)}
+                  placeholder="Rights transfer from creator to KMM..."
+                  className="h-8 w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* AI-Use Declaration */}
+          <div className="rounded-2xl border border-cyan-200/80 dark:border-cyan-800/40 bg-cyan-50/40 dark:bg-cyan-950/20 p-3.5 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 font-bold text-cyan-900 dark:text-cyan-300 text-xs">
+                <Sparkles className="size-4 text-cyan-600" />
+                <span>AI-Use Declaration &amp; Human Authorship</span>
+              </div>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={isAIAssisted}
+                  onChange={(e) => setIsAIAssisted(e.target.checked)}
+                  className="rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
+                />
+                <span>AI Tools Used in Production</span>
+              </label>
+            </div>
+
+            {isAIAssisted && (
+              <div className="space-y-2.5 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">AI Tools Employed (comma-separated)</label>
+                    <input
+                      type="text"
+                      value={aiToolsText}
+                      onChange={(e) => setAiToolsText(e.target.value)}
+                      placeholder="e.g. Midjourney, Suno, ElevenLabs, ChatGPT"
+                      className="h-8 w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">
+                      Human Contribution ({humanContributionPercent}%)
+                    </label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={humanContributionPercent}
+                      onChange={(e) => setHumanContributionPercent(Number(e.target.value))}
+                      className="w-full accent-cyan-600 cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">AI Scope of Use</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        ['concept_art', 'Concept Art'],
+                        ['backgrounds', 'Backgrounds'],
+                        ['voice_synthesis', 'Voice Synthesis'],
+                        ['script_outline', 'Script Outline'],
+                        ['sound_effects', 'Sound Effects'],
+                        ['final_animation', 'Final Animation'],
+                        ['promotional', 'Promotional'],
+                      ] as [AIScopeOfUse, string][]
+                    ).map(([key, label]) => {
+                      const active = aiScopeOfUse.includes(key)
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() =>
+                            setAiScopeOfUse((prev) =>
+                              prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]
+                            )
+                          }
+                          className={cn(
+                            'px-2 py-1 rounded-md border text-[10px] font-semibold transition cursor-pointer',
+                            active
+                              ? 'bg-cyan-600 text-white border-cyan-600'
+                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                          )}
+                        >
+                          {label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Human Contribution Description</label>
+                  <input
+                    type="text"
+                    value={humanContributionDescription}
+                    onChange={(e) => setHumanContributionDescription(e.target.value)}
+                    placeholder="e.g. Hand-rigged 2D character over AI-assisted backgrounds"
+                    className="h-8 w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 text-[11px]">Prompts / Generation Parameters Summary</label>
+                  <input
+                    type="text"
+                    value={promptsSummary}
+                    onChange={(e) => setPromptsSummary(e.target.value)}
+                    placeholder="Summary of key prompts or model seeds used..."
+                    className="h-8 w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    <input
+                      type="checkbox"
+                      checked={externalMaterialIntroduced}
+                      onChange={(e) => setExternalMaterialIntroduced(e.target.checked)}
+                      className="rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
+                    />
+                    <span>External / Third-Party Reference Material Introduced</span>
+                  </label>
+                  {externalMaterialIntroduced && (
+                    <input
+                      type="text"
+                      value={externalMaterialNotes}
+                      onChange={(e) => setExternalMaterialNotes(e.target.value)}
+                      placeholder="Describe external datasets, reference images, or licensed samples..."
+                      className="h-8 w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 text-xs outline-none"
+                    />
+                  )}
                 </div>
               </div>
             )}

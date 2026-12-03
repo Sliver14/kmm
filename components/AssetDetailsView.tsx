@@ -1886,6 +1886,55 @@ export function AssetDetailsView({
                 </div>
               </div>
             </div>
+
+            {/* Visual Chain of Development Ledger */}
+            <div className="pt-3 border-t border-slate-100 dark:border-white/10">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-2.5">
+                Chain of Development Progression
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
+                {[
+                  {
+                    step: '1. Source & Concept',
+                    detail: currentAsset.sourceProvenance?.sourceType || 'Original Creation',
+                    done: true,
+                  },
+                  {
+                    step: '2. Contributing Ministry',
+                    detail: currentAsset.agency || 'Lovetoons',
+                    done: true,
+                  },
+                  {
+                    step: '3. Creative Team',
+                    detail: `${(currentAsset.contributors || []).length || 1} Credited Creator(s)`,
+                    done: true,
+                  },
+                  {
+                    step: '4. AI & Legal Review',
+                    detail: currentAsset.aiDeclaration?.isAIAssisted ? 'AI Declared & Reviewed' : '100% Human Verified',
+                    done: currentAsset.status === 'Approved' || (currentAsset.documents?.length || 0) > 0,
+                  },
+                  {
+                    step: '5. Sovereign Master',
+                    detail: currentAsset.status === 'Approved' ? 'Cleared & Vaulted' : currentAsset.status,
+                    done: currentAsset.status === 'Approved',
+                  },
+                ].map((node) => (
+                  <div
+                    key={node.step}
+                    className={cn(
+                      'rounded-lg border p-2.5 space-y-1',
+                      node.done
+                        ? 'border-emerald-200/80 bg-emerald-50/50 dark:border-emerald-800/40 dark:bg-emerald-950/20'
+                        : 'border-slate-200/80 bg-slate-50/60 dark:border-white/10 dark:bg-slate-800/40'
+                    )}
+                  >
+                    <div className="font-bold text-slate-800 dark:text-slate-200 text-[10px]">{node.step}</div>
+                    <div className="text-slate-600 dark:text-slate-400 truncate" title={node.detail}>{node.detail}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* Section 3: Legal Deeds & Consent Management */}
@@ -1900,15 +1949,42 @@ export function AssetDetailsView({
                 </p>
               </div>
 
-              {setActiveNav && (
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
-                  onClick={() => setActiveNav('Rights & Governance', asset.id)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  type="button"
+                  onClick={() => {
+                    const currentlyFlagged = Boolean(currentAsset.unauthorisedReuseFlag?.flagged)
+                    updateAsset({
+                      ...currentAsset,
+                      unauthorisedReuseFlag: currentlyFlagged
+                        ? { flagged: false }
+                        : {
+                            flagged: true,
+                            notes: 'Flagged for potential unauthorised distribution or third-party reuse.',
+                            reportedBy: currentUser?.name || 'Portal Officer',
+                            reportedDate: new Date().toISOString().split('T')[0],
+                          },
+                    })
+                  }}
+                  className={cn(
+                    'rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer',
+                    currentAsset.unauthorisedReuseFlag?.flagged
+                      ? 'bg-rose-600 text-white border-rose-600 hover:bg-rose-700'
+                      : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                  )}
                 >
-                  <ShieldCheck className="size-3.5" />
-                  <span>Open Full Governance Module &rarr;</span>
+                  {currentAsset.unauthorisedReuseFlag?.flagged ? 'Clear Unauthorised Reuse Flag' : 'Flag Unauthorised Reuse'}
                 </button>
-              )}
+                {setActiveNav && (
+                  <button
+                    onClick={() => setActiveNav('Rights & Governance', asset.id)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  >
+                    <ShieldCheck className="size-3.5" />
+                    <span>Open Full Governance Module &rarr;</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {documents.length > 0 ? (

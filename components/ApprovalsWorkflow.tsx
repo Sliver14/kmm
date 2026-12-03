@@ -10,6 +10,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useLovetoonsData } from '@/lib/store/DataContext'
 import { ApprovalRequest, RightsDocument } from '@/types'
+import { getAssetRiskAssessment, resolveRequiredReviewOffices } from '@/lib/risk'
 
 // Core Doctrinal & Governance Verification Gates
 export const GOVERNANCE_GATES = [
@@ -756,6 +757,8 @@ export function ApprovalsWorkflow() {
                   const isSelected = !!selectedMap[app.id]
                   const isExpanded = !!expandedMap[app.id]
                   const matchedAsset = assets.find((a) => a.id === app.assetId)
+                  const riskAssessment = matchedAsset ? getAssetRiskAssessment(matchedAsset, rightsRecords, approvals) : null
+                  const routedOffices = riskAssessment ? resolveRequiredReviewOffices(matchedAsset, riskAssessment) : []
 
                   return (
                     <React.Fragment key={app.id}>
@@ -774,6 +777,28 @@ export function ApprovalsWorkflow() {
                             <span className="font-mono text-[10px] text-slate-400 font-normal">({app.id})</span>
                           </div>
                           <div className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{app.stage}</div>
+                          {routedOffices.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1.5">
+                              {routedOffices.map((ro) => (
+                                <span
+                                  key={ro.office}
+                                  title={ro.reason}
+                                  className={cn(
+                                    'px-1.5 py-0.5 rounded text-[9px] font-bold border',
+                                    ro.tone === 'rose'
+                                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                      : ro.tone === 'amber'
+                                      ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                      : ro.tone === 'cyan'
+                                      ? 'bg-cyan-50 text-cyan-700 border-cyan-200'
+                                      : 'bg-blue-50 text-blue-700 border-blue-200'
+                                  )}
+                                >
+                                  {ro.office}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <span className="rounded bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700">

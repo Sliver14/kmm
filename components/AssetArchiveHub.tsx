@@ -4,22 +4,147 @@ import React, { useState } from 'react'
 import {
   Globe, Server, Code, Terminal, Download, FileText, Film, Music,
   Package, Database, Check, Copy, ExternalLink, ShieldCheck, HardDrive,
-  FileCode, Sparkles, FolderArchive, Layers, ArrowDownToLine, Clock, Cloud, Smartphone
+  FileCode, Sparkles, FolderArchive, Layers, ArrowDownToLine, Clock, Cloud, Smartphone,
+  Plus, GitCommit, X
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { AssetData } from '@/types'
+import { AssetData, ArchiveFileStage, ArchiveFileItem, AssetVersion } from '@/types'
 import { generateAssetArchive } from '@/lib/data/assetArchiveData'
+import { useLovetoonsData } from '@/lib/store/DataContext'
 
 interface AssetArchiveHubProps {
   asset: AssetData
   showToast: (msg: string) => void
 }
 
+const FILE_STAGES: ArchiveFileStage[] = [
+  'Approved Master',
+  'Final Version',
+  'Editable Source',
+  'Review Draft',
+  'Prompt / AI Config',
+]
+
+function getStageBadgeClass(stage?: ArchiveFileStage): string {
+  switch (stage) {
+    case 'Approved Master':
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200'
+    case 'Final Version':
+      return 'bg-blue-50 text-blue-700 border-blue-200'
+    case 'Editable Source':
+      return 'bg-purple-50 text-purple-700 border-purple-200'
+    case 'Review Draft':
+      return 'bg-amber-50 text-amber-700 border-amber-200'
+    case 'Prompt / AI Config':
+      return 'bg-cyan-50 text-cyan-700 border-cyan-200'
+    default:
+      return 'bg-slate-100 text-slate-700 border-slate-200'
+  }
+}
+
+function inferDefaultStage(file: ArchiveFileItem): ArchiveFileStage {
+  if (file.fileStage) return file.fileStage
+  const n = (file.name + ' ' + file.format).toLowerCase()
+  if (n.includes('prompt')) return 'Prompt / AI Config'
+  if (n.includes('draft') || n.includes('rough')) return 'Review Draft'
+  if (n.includes('blend') || n.includes('psd') || n.includes('aep') || n.includes('prproj') || n.includes('source') || file.type === '3d' || file.type === 'design' || file.type === 'code') {
+    return 'Editable Source'
+  }
+  return 'Approved Master'
+}
+
 export function AssetArchiveHub({ asset, showToast }: AssetArchiveHubProps) {
+  const { updateAsset, currentUser } = useLovetoonsData()
   const archive = asset.archive || generateAssetArchive(asset)
   const isDigital = asset.category === 'Digital / Interactive Platform'
   const [copiedClone, setCopiedClone] = useState(false)
   const [copiedApi, setCopiedApi] = useState(false)
+  const [stageFilter, setStageFilter] = useState<string>('All')
+
+  // Add File / Version modal state
+  const [isAddFileOpen, setIsAddFileOpen] = useState(false)
+  const [newFileName, setNewFileName] = useState('')
+  const [newFileFormat, setNewFileFormat] = useState('MP4 (4K Master)')
+  const [newFileSize, setNewFileSize] = useState('245 MB')
+  const [newFileType, setNewFileType] = useState<ArchiveFileItem['type']>('video')
+  const [newFileStage, setNewFileStage] = useState<ArchiveFileStage>('Approved Master')
+  const [newFileVersion, setNewFileVersion] = useState(asset.version || 'v1.1')
+  const [newFileDesc, setNewFileDesc] = useState('')
+  const [newChangelog, setNewChangelog] = useState('')
+
+  const filesWithStages = archive.files.map((f) => ({
+    ...f,
+    fileStage: inferDefaultStage(f),
+    version: f.version || asset.version || 'v1.0',
+  }))
+
+  const filteredFiles =
+    stageFilter === 'All'
+      ? filesWithStages
+      : filesWithStages.filter((f) => f.fileStage === stageFilter)
+
+  const versionHistory: AssetVersion[] =
+    asset.versionHistory && asset.versionHistory.length > 0
+      ? asset.versionHistory
+      : [
+          {
+            id: `ver-init-${asset.id}`,
+            version: asset.version || 'v1.0',
+            stage: 'Approved Master',
+            changelog: `Initial sovereign registry archival deposit for ${asset.name}.`,
+            updatedBy: asset.creatorName || 'KMM Creative Team',
+            updatedDate: asset.createdDate || 'Initial Release',
+            fileName: archive.primaryMasterFile || filesWithStages[0]?.name,
+            checksum: filesWithStages[0]?.checksum || 'sha256:7f83b1657ff19a4c',
+          },
+        ]
+
+  const handleAddFileAndVersion = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newFileName.trim()) return
+    const nowStr = new Date().toISOString().split('T')[0]
+    const randomHash = `sha256:${Math.random().toString(16).slice(2, 10)}${Date.now().toString(16).slice(-8)}`
+
+    const newItem: ArchiveFileItem = {
+      id: `file-${Date.now()}`,
+      name: newFileName.trim(),
+      format: newFileFormat.trim() || 'FILE',
+      size: newFileSize.trim() || '12 MB',
+      type: newFileType,
+      fileStage: newFileStage,
+      version: newFileVersion.trim() || 'v1.1',
+      updatedDate: nowStr,
+      description: newFileDesc.trim() || `${newFileStage} deposit`,
+      checksum: randomHash,
+    }
+
+    const newVer: AssetVersion = {
+      id: `ver-${Date.now()}`,
+      version: newFileVersion.trim() || 'v1.1',
+      stage: newFileStage,
+      changelog: newChangelog.trim() || `Added ${newFileStage}: ${newFileName.trim()}`,
+      updatedBy: currentUser?.name || 'Portal Officer',
+      updatedDate: nowStr,
+      fileName: newFileName.trim(),
+      checksum: randomHash,
+    }
+
+    updateAsset({
+      ...asset,
+      version: newFileVersion.trim() || asset.version,
+      archive: {
+        ...archive,
+        files: [newItem, ...archive.files],
+      },
+      versionHistory: [newVer, ...versionHistory],
+    })
+
+    setIsAddFileOpen(false)
+    setNewFileName('')
+    setNewFileDesc('')
+    setNewChangelog('')
+    showToast(`Added "${newItem.name}" (${newItem.fileStage}) and logged ${newVer.version}!`)
+  }
 
   const handleCopy = (text: string, label: string) => {
     if (typeof navigator !== 'undefined') {
@@ -236,30 +361,59 @@ export function AssetArchiveHub({ asset, showToast }: AssetArchiveHubProps) {
         </div>
       </div>
 
-      {/* 2. Archival Master Files Table */}
+      {/* 2. Archival Master Files, Editable Sources & Prompts Table */}
       <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
-            <h3 className="font-bold text-[#09245a] text-sm">Archival Master Files & Direct Downloads ({archive.files.length})</h3>
+            <h3 className="font-bold text-[#09245a] text-sm">Source Files, Editable Masters, Prompts &amp; Drafts ({filesWithStages.length})</h3>
             <p className="text-[11px] text-slate-500">
-              Master broadcast renditions, stems, vector designs, and print PDFs fetched from cloud storage.
+              Approved masters, editable project files (.blend/.psd/.aep), AI prompt configs, and review drafts.
             </p>
           </div>
 
-          <button
-            onClick={() => showToast(`All ${archive.files.length} archival master files fetched and packaged into ZIP.`)}
-            className="flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs"
-          >
-            <Download className="size-3.5" />
-            <span>Download All Masters (.ZIP)</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setIsAddFileOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 px-3.5 py-2 text-xs font-bold text-blue-700 transition cursor-pointer"
+            >
+              <Plus className="size-3.5" />
+              <span>Add Source / Version</span>
+            </button>
+            <button
+              onClick={() => showToast(`All ${archive.files.length} archival master files fetched and packaged into ZIP.`)}
+              className="flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs cursor-pointer"
+            >
+              <Download className="size-3.5" />
+              <span>Download All (.ZIP)</span>
+            </button>
+          </div>
+        </div>
+
+        {/* File Stage Filter Pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {['All', ...FILE_STAGES].map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStageFilter(st)}
+              className={cn(
+                'px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer',
+                stageFilter === st
+                  ? 'bg-[#09245a] text-white border-[#09245a]'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+              )}
+            >
+              {st}
+            </button>
+          ))}
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[620px] text-left text-xs border-collapse">
+          <table className="w-full min-w-[660px] text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                 <th className="py-3 px-3">File Name & Description</th>
+                <th className="py-3 px-3">Stage / Version</th>
                 <th className="py-3 px-3">Format / Type</th>
                 <th className="py-3 px-3">Size</th>
                 <th className="py-3 px-3">Integrity Checksum</th>
@@ -267,7 +421,7 @@ export function AssetArchiveHub({ asset, showToast }: AssetArchiveHubProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {archive.files.map((file) => (
+              {filteredFiles.map((file) => (
                 <tr key={file.id} className="hover:bg-slate-50/70 transition">
                   <td className="py-3.5 px-3">
                     <div className="flex items-start gap-2.5">
@@ -292,6 +446,15 @@ export function AssetArchiveHub({ asset, showToast }: AssetArchiveHubProps) {
                         </div>
                         <div className="text-[11px] text-slate-500 line-clamp-1">{file.description}</div>
                       </div>
+                    </div>
+                  </td>
+
+                  <td className="py-3.5 px-3">
+                    <div className="flex flex-col items-start gap-1">
+                      <span className={cn('rounded-md border px-2 py-0.5 font-semibold text-[10px]', getStageBadgeClass(file.fileStage))}>
+                        {file.fileStage}
+                      </span>
+                      <span className="font-mono text-[10px] text-slate-400">{file.version}</span>
                     </div>
                   </td>
 
@@ -342,6 +505,149 @@ export function AssetArchiveHub({ asset, showToast }: AssetArchiveHubProps) {
           </table>
         </div>
       </div>
+
+      {/* 3. Version History & Release Log */}
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs space-y-3.5">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="size-8 rounded-xl bg-indigo-50 text-indigo-600 grid place-items-center">
+              <GitCommit className="size-4" />
+            </div>
+            <div>
+              <h3 className="font-bold text-[#09245a] text-sm">Version Control &amp; Release Changelog ({versionHistory.length})</h3>
+              <p className="text-[11px] text-slate-500">Chronological preservation of approved masters, drafts, editable sources, and prompt snapshots.</p>
+            </div>
+          </div>
+          <span className="font-mono text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-lg">
+            Current: {asset.version || versionHistory[0]?.version || 'v1.0'}
+          </span>
+        </div>
+
+        <div className="space-y-2">
+          {versionHistory.map((ver) => (
+            <div key={ver.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono font-bold text-slate-900">{ver.version}</span>
+                  <span className={cn('rounded-md border px-2 py-0.5 font-semibold text-[10px]', getStageBadgeClass(ver.stage))}>
+                    {ver.stage}
+                  </span>
+                  {ver.fileName && <span className="text-[11px] font-mono text-slate-500">{ver.fileName}</span>}
+                </div>
+                <p className="text-slate-700 text-[11px]">{ver.changelog}</p>
+              </div>
+              <div className="text-[10px] text-slate-400 sm:text-right shrink-0">
+                <div className="font-semibold text-slate-600">{ver.updatedBy}</div>
+                <div>{ver.updatedDate}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Add Source File / Version Modal */}
+      {isAddFileOpen && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsAddFileOpen(false)
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h4 className="font-bold text-[#09245a] text-sm">Deposit Source File / Log New Version</h4>
+              <button type="button" onClick={() => setIsAddFileOpen(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X className="size-4" />
+              </button>
+            </div>
+            <form onSubmit={handleAddFileAndVersion} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">File Name *</label>
+                  <input
+                    required
+                    value={newFileName}
+                    onChange={(e) => setNewFileName(e.target.value)}
+                    placeholder="e.g. Ep01_Project.blend or Prompts_v2.json"
+                    className="h-9 w-full rounded-lg border border-slate-200 px-2.5 text-xs outline-none focus:border-blue-400"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">File Stage *</label>
+                  <select
+                    value={newFileStage}
+                    onChange={(e) => setNewFileStage(e.target.value as ArchiveFileStage)}
+                    className="h-9 w-full rounded-lg border border-slate-200 px-2 text-xs outline-none cursor-pointer"
+                  >
+                    {FILE_STAGES.map((st) => (
+                      <option key={st} value={st}>{st}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">File Category</label>
+                  <select
+                    value={newFileType}
+                    onChange={(e) => setNewFileType(e.target.value as ArchiveFileItem['type'])}
+                    className="h-9 w-full rounded-lg border border-slate-200 px-2 text-xs outline-none cursor-pointer"
+                  >
+                    <option value="video">Video Master / Cut</option>
+                    <option value="audio">Audio / Stems</option>
+                    <option value="3d">3D Rig / Scene (.blend/.fbx)</option>
+                    <option value="design">Design / Vector (.psd/.ai)</option>
+                    <option value="document">Script / Prompt / PDF</option>
+                    <option value="code">Source Code / Package</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Version Tag</label>
+                  <input
+                    value={newFileVersion}
+                    onChange={(e) => setNewFileVersion(e.target.value)}
+                    placeholder="e.g. v1.2"
+                    className="h-9 w-full rounded-lg border border-slate-200 px-2.5 text-xs outline-none font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Format</label>
+                  <input
+                    value={newFileFormat}
+                    onChange={(e) => setNewFileFormat(e.target.value)}
+                    placeholder="e.g. ProRes 422 / BLEND / JSON"
+                    className="h-9 w-full rounded-lg border border-slate-200 px-2.5 text-xs outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">File Size</label>
+                  <input
+                    value={newFileSize}
+                    onChange={(e) => setNewFileSize(e.target.value)}
+                    placeholder="e.g. 420 MB"
+                    className="h-9 w-full rounded-lg border border-slate-200 px-2.5 text-xs outline-none"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Version Changelog / Release Notes</label>
+                <input
+                  value={newChangelog}
+                  onChange={(e) => setNewChangelog(e.target.value)}
+                  placeholder="Describe what changed in this version or master..."
+                  className="h-9 w-full rounded-lg border border-slate-200 px-2.5 text-xs outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onClick={() => setIsAddFileOpen(false)} className="px-4 py-2 rounded-lg border border-slate-200 font-semibold text-slate-600 cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" className="px-4 py-2 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700 cursor-pointer">
+                  Save File &amp; Log Version
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

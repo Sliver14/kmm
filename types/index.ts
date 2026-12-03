@@ -154,15 +154,35 @@ export interface AssetDynamicAttributes {
   [key: string]: any
 }
 
+export type ArchiveFileStage =
+  | 'Approved Master'
+  | 'Editable Source'
+  | 'Prompt / AI Config'
+  | 'Review Draft'
+  | 'Final Version'
+
 export interface ArchiveFileItem {
   id: string
   name: string
   format: string
   size: string
   type: 'video' | 'audio' | 'document' | '3d' | 'design' | 'code' | 'package'
+  fileStage?: ArchiveFileStage
+  version?: string
   updatedDate: string
   downloadUrl?: string
   description?: string
+  checksum?: string
+}
+
+export interface AssetVersion {
+  id: string
+  version: string
+  stage: ArchiveFileStage
+  changelog: string
+  updatedBy: string
+  updatedDate: string
+  fileName?: string
   checksum?: string
 }
 
@@ -274,6 +294,7 @@ export interface AssetData {
   attributes?: AssetDynamicAttributes
   fileSize?: string
   version?: string
+  versionHistory?: AssetVersion[]
   archive?: AssetArchive
   scheduleNumber?: number | string
   officialStatus?: string
@@ -288,6 +309,12 @@ export interface AssetData {
   estimatedAudienceReach?: string
   aiDeclaration?: AIDeclaration
   sourceProvenance?: SourceMaterialProvenance
+  unauthorisedReuseFlag?: {
+    flagged: boolean
+    notes?: string
+    reportedBy?: string
+    reportedDate?: string
+  }
 }
 
 export type SubAssetHierarchy =
@@ -389,6 +416,8 @@ export interface RightsRecord {
 
   // 5. Creation Provenance & Audio Songwriter
   contentProvenance?: ContentProvenance
+  aiDeclaration?: AIDeclaration
+  sourceProvenance?: SourceMaterialProvenance
   songWriter?: string
   songWriterProvenance?: ContentProvenance
 
@@ -546,12 +575,33 @@ export interface GovernancePillarUpdatePayload {
   territory?: string
   territoryClearanceStatus?: 'Cleared Global' | 'Cleared Regional' | 'Pending Clearance' | 'Restricted' | 'Unassigned' | 'None'
   contentProvenance?: ContentProvenance
+  aiDeclaration?: AIDeclaration
+  sourceProvenance?: SourceMaterialProvenance
   songWriter?: string
   songWriterProvenance?: ContentProvenance
   document?: RightsDocument
   documents?: RightsDocument[]
   notes?: string
   justification?: string
+}
+
+export type PortfolioAlertType =
+  | 'missing_docs'
+  | 'uncertain_ownership'
+  | 'expiring_permission'
+  | 'potential_duplication'
+  | 'unauthorised_reuse'
+
+export interface PortfolioAlert {
+  id: string
+  type: PortfolioAlertType
+  severity: RiskTier
+  assetId: string
+  assetName: string
+  agency: Agency
+  title: string
+  description: string
+  actionLabel: string
 }
 
 export type OnboardingStatus = 'pending' | 'reviewed' | 'contacted' | 'approved' | 'declined'
