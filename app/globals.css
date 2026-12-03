@@ -739,7 +739,7 @@ html.dark .kmm-site-root {
   border-radius: 9999px;
   padding: 13px 26px;
   font-family: var(--kmm-body);
-  font-weight: 800;
+  font-weight: 600;
   font-size: 0.95rem;
   text-decoration: none;
   border: 2px solid transparent;
