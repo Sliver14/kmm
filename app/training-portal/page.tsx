@@ -1694,7 +1694,7 @@ export default function TrainingPortalPage() {
                       Welcome back, {currentUser?.name || 'Contributor'}
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-xl">
-                      Access all {masterclasses.length} institutional training masterclasses covering sovereign IP ownership, work-for-hire vesting, and child safeguards.
+                      Watch {masterclasses.length} training masterclasses on IP ownership, contributor agreements, and child safeguarding.
                     </p>
                   </div>
                   <button
@@ -1702,7 +1702,7 @@ export default function TrainingPortalPage() {
                     className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md transition cursor-pointer shrink-0"
                   >
                     <Play className="size-3.5 fill-current" />
-                    <span>Resume Premier Masterclass</span>
+                    <span>Watch Masterclass</span>
                   </button>
                 </div>
 
@@ -2439,11 +2439,8 @@ export default function TrainingPortalPage() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white tracking-tight">
-                        Other Masterclasses in Curriculum ({Math.max(0, masterclasses.length - 1)})
+                        More Masterclasses ({Math.max(0, masterclasses.length - 1)})
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Explore more specialized training modules on sovereign copyright, safeguarding deeds, and media compliance.
-                      </p>
                     </div>
                     <button
                       onClick={() => setSelectedVideo(null)}
@@ -3875,7 +3872,7 @@ export default function TrainingPortalPage() {
                     Edit Masterclass: {editingVideo.code}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Update course metadata, institutional category, or video source.
+                    Update course details, category, or video source.
                   </p>
                 </div>
               </div>

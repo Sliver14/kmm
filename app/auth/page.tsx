@@ -415,8 +415,8 @@ export default function AuthPage() {
 
           <p className="text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-400">
             {mode === 'signin'
-              ? 'Access statutory safeguarding modules, interactive clearance tools, and legal covenants.'
-              : 'Register to record your personal training progress and receive verifiable accreditation certificates.'}
+              ? 'Sign in to access training modules, compliance tools, and legal templates.'
+              : 'Create an account to track your training progress and certificates.'}
           </p>
         </div>
 
@@ -448,7 +448,7 @@ export default function AuthPage() {
               : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
           >
-            Create Account (Sign Up)
+            Create Account
           </button>
         </div>
 

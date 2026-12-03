@@ -101,12 +101,12 @@ export default function OnboardingPage() {
                   className="text-2xl sm:text-3xl lg:text-[40px] font-extrabold tracking-tight leading-[1.18] text-slate-950"
                   style={{ fontFamily: 'Bricolage Grotesque, -apple-system, sans-serif' }}
                 >
-                  Document and Steward Your Ministry&apos;s Children&apos;s Media on the Kiddies Media Ministry IP Portal
+                  Register your Ministry or Department for the IP Portal
                 </h1>
 
                 {/* Description */}
                 <p className="text-sm sm:text-base leading-relaxed text-slate-600">
-                  Register your ministry or department on the same level as Lovetoons to receive immediate portal access credentials and start documenting and stewarding your children’s media intellectual property.
+                  Receive portal credentials to catalogue assets, manage rights, and track approvals alongside Lovetoons.
                 </p>
 
                 {/* 3 Pillars Summary */}

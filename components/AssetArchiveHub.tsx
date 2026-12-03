@@ -91,7 +91,7 @@ export function AssetArchiveHub({ asset, showToast }: AssetArchiveHubProps) {
             id: `ver-init-${asset.id}`,
             version: asset.version || 'v1.0',
             stage: 'Approved Master',
-            changelog: `Initial sovereign registry archival deposit for ${asset.name}.`,
+            changelog: `Initial archive deposit for ${asset.name}.`,
             updatedBy: asset.creatorName || 'KMM Creative Team',
             updatedDate: asset.createdDate || 'Initial Release',
             fileName: archive.primaryMasterFile || filesWithStages[0]?.name,

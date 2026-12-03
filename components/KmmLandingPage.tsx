@@ -519,7 +519,7 @@ export default function KmmLandingPage() {
               </h1>
 
               <p className="lead kmm-animate-rise text-slate-700 text-base sm:text-lg lg:text-xl max-w-2xl leading-relaxed font-medium">
-                Kiddies Media Ministry provides the governance, training, and resources to document and steward children&apos;s media content and intellectual property across Loveworld Kingdom.
+                Governance, training, and intellectual property stewardship for children&apos;s media across Loveworld Kingdom.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2 kmm-animate-rise">
@@ -646,31 +646,28 @@ export default function KmmLandingPage() {
           <div className="kmm-wrap relative z-10 space-y-12">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
               <div>
-                <p className="eyebrow mb-3">About Kiddies Media Ministry &amp; Its Role</p>
+                <p className="eyebrow mb-3">About Kiddies Media Ministry</p>
                 <h2 className="text-3xl sm:text-4xl font-extrabold">The framework that children&apos;s media works within</h2>
               </div>
               <div className="space-y-6">
                 <p className="lead">
-                  Kiddies Media Ministry provides the governance, policy, and standards framework for children&apos;s content across Loveworld Kingdom.
-                </p>
-                <p className="text-base text-[var(--kmm-muted)] leading-relaxed">
-                  The website provides basic information about Kiddies Media Ministry and its role to guide, coordinate, and set expectations for children&apos;s media initiatives. Our mission equips ministry departments, animation studios, and creative teams with official training materials, actionable compliance tools, and helpful supporting documents so they can create and share content with clarity, spiritual fidelity, and confidence.
+                  Kiddies Media Ministry sets the policy, training, and compliance standards for children&apos;s content across Loveworld Kingdom.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                   <div className="rounded-[32px] p-6 sm:p-7 bg-gradient-to-br from-[#0284C7] to-[#0369A1] text-white shadow-lg">
                     <b className="block font-bold text-lg mb-2" style={{ fontFamily: 'var(--kmm-display)' }}>
-                      What Kiddies Media Ministry does
+                      What we do
                     </b>
                     <span className="text-sm leading-relaxed block text-white/90">
-                      Guides, coordinates, and establishes the expectations, training materials, practical tools, and supporting documents children&apos;s media initiatives follow.
+                      Coordinate standards, train production teams, and provide practical tools and legal templates for children&apos;s media.
                     </span>
                   </div>
                   <div className="rounded-[32px] p-6 sm:p-7 bg-gradient-to-br from-[#FFC700] via-[#FFB800] to-[#F59E0B] text-slate-950 shadow-lg">
                     <b className="block font-bold text-lg mb-2" style={{ fontFamily: 'var(--kmm-display)' }}>
-                      What Kiddies Media Ministry is not
+                      What we are not
                     </b>
                     <span className="text-sm leading-relaxed block text-[#10233F]/90 font-medium">
-                      A standalone studio that simply produces entertainment content without institutional governance.
+                      A standalone production studio operating outside ministry governance.
                     </span>
                   </div>
                 </div>
@@ -685,7 +682,7 @@ export default function KmmLandingPage() {
                 </div>
                 <h3 className="font-extrabold text-base">Policy & Governance</h3>
                 <p className="text-xs text-[var(--kmm-muted)] leading-relaxed">
-                  Establishes statutory child safeguarding covenants, broadcast standards, and operational guidelines across all channels.
+                  Child safeguarding rules, broadcast standards, and clear operating guidelines.
                 </p>
               </div>
 
@@ -695,7 +692,7 @@ export default function KmmLandingPage() {
                 </div>
                 <h3 className="font-extrabold text-base">Training Materials</h3>
                 <p className="text-xs text-[var(--kmm-muted)] leading-relaxed">
-                  Delivers structured curriculum modules, masterclasses, and production playbooks for animators and creators.
+                  Masterclasses, curriculum modules, and production playbooks for creative teams.
                 </p>
               </div>
 
@@ -705,7 +702,7 @@ export default function KmmLandingPage() {
                 </div>
                 <h3 className="font-extrabold text-base">Practical Tools</h3>
                 <p className="text-xs text-[var(--kmm-muted)] leading-relaxed">
-                  Provides interactive safeguarding audit checklists, age-rating calculators, and IP clearance verification tools.
+                  Safeguarding checklists, age-rating calculators, and IP clearance checks.
                 </p>
               </div>
 
@@ -715,7 +712,7 @@ export default function KmmLandingPage() {
                 </div>
                 <h3 className="font-extrabold text-base">Supporting Documents</h3>
                 <p className="text-xs text-[var(--kmm-muted)] leading-relaxed">
-                  Publishes legal covenants, minor contributor release deeds, and stewards children&apos;s intellectual property.
+                  Release forms, legal agreements, and templates for protecting children&apos;s IP.
                 </p>
               </div>
             </div>
@@ -733,9 +730,6 @@ export default function KmmLandingPage() {
             <div className="max-w-2xl space-y-3 mb-12">
               <p className="eyebrow">Our mandate</p>
               <h2 className="text-3xl sm:text-4xl font-extrabold">Eight areas of responsibility</h2>
-              <p className="lead">
-                From policy to compliance, these are the areas Kiddies Media Ministry covers.
-              </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -1003,13 +997,13 @@ export default function KmmLandingPage() {
             <div className="rounded-[40px] p-8 sm:p-12 bg-gradient-to-br from-[#0E1E38] via-[#142646] to-[#0E1E38] text-white shadow-2xl relative overflow-hidden border border-white/10">
               <div className="max-w-3xl space-y-4 relative z-10">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-[#FFC700] text-slate-950">
-                  <span>Kiddies Media Ministry Institutional Training &amp; Resources</span>
+                  <span>Training &amp; Resources</span>
                 </div>
                 <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white leading-tight">
                   Training Materials, Practical Tools &amp; Supporting Documents
                 </h2>
                 <p className="text-sm sm:text-base leading-relaxed text-white/85">
-                  The website provides basic information about Kiddies Media Ministry and its role, alongside an institutional Training section with training materials and tools, and helpful supporting documents. The training portal equips ministry departments, animation studios, and creative teams with the knowledge, interactive utilities, and official templates needed to uphold zero-defect standards for children&apos;s media.
+                  Video masterclasses, compliance calculators, and ready-to-use legal templates for ministry departments, animation studios, and creative teams.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-4">
@@ -1225,7 +1219,7 @@ export default function KmmLandingPage() {
           <div className="absolute bottom-0 right-10 size-96 rounded-full bg-sky-400/15 blur-3xl pointer-events-none" />
           <div className="kmm-wrap relative z-10 space-y-10">
             <div className="max-w-3xl space-y-3">
-              <p className="eyebrow">Institutional Access & Waitlist</p>
+              <p className="eyebrow">Access &amp; Onboarding</p>
               <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
                 Onboard your Ministry or Department
               </h2>
@@ -1241,15 +1235,15 @@ export default function KmmLandingPage() {
                 <div className="lg:col-span-8 space-y-4 text-left">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-black bg-[#FFC700]/20 text-slate-900 border border-[#FFC700]/30 uppercase tracking-wider">
                     <span className="size-2 rounded-full bg-[#FFC700] animate-pulse" />
-                    <span>Official Ministry Waitlist &amp; Verification</span>
+                    <span>Department Registration</span>
                   </div>
 
                   <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--kmm-fg)]">
-                    Ready to Document and Steward Your Ministry&apos;s Media?
+                    Register your team for the IP Portal
                   </h3>
 
                   <p className="text-sm text-[var(--kmm-muted)] leading-relaxed max-w-2xl">
-                    Submit your ministry unit’s expression of interest to receive dedicated access credentials for the Kiddies Media Ministry IP Portal. Our secretariat verifies governance mandates, chain-of-title records, and child safety compliance.
+                    Submit your department&apos;s details to receive access credentials for cataloguing assets, managing rights, and tracking approvals.
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">

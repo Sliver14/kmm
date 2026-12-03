@@ -2761,13 +2761,13 @@ function Dashboard({
               <div className="min-w-0">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100/80 dark:bg-blue-500/20 text-[#2f80ed] px-2.5 sm:px-3 py-1 text-[10px] sm:text-[11px] font-bold">
                   <Sparkles className="size-3" />
-                  <span>Kiddies Media Ministry Executive Governance</span>
+                  <span>Executive Governance</span>
                 </span>
                 <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-2.5 truncate">
                   Hello, Super Admin!
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                  You have <strong className="text-[#2f80ed] font-bold">{stats.pendingApprovalsCount} Approvals & Review Tasks</strong> pending your sign-off and legal clearance today.
+                  You have <strong className="text-[#2f80ed] font-bold">{stats.pendingApprovalsCount} items</strong> awaiting review and sign-off.
                 </p>
               </div>
             </div>
@@ -2777,7 +2777,7 @@ function Dashboard({
                 onClick={() => setActiveNav && setActiveNav('Approvals')}
                 className="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-full bg-[#2f80ed] hover:bg-[#256fd1] text-white text-xs font-semibold px-4 py-2.5 sm:py-2 transition shadow-md shadow-blue-500/20 active:scale-98 cursor-pointer"
               >
-                <span>Review Approvals Now</span>
+                <span>Review Approvals</span>
                 <ArrowRight className="size-3.5" />
               </button>
 
@@ -2801,7 +2801,6 @@ function Dashboard({
                 <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
                   Priority Submissions
                 </h3>
-                <p className="text-[11px] text-slate-400 truncate">Queue awaiting clearance</p>
               </div>
               {setActiveNav && (
                 <button
