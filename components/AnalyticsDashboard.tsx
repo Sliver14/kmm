@@ -284,7 +284,7 @@ export function AnalyticsDashboard() {
 
       {noDatabase && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/40 p-4 text-xs text-amber-800 dark:text-amber-300">
-          Database connection (`DATABASE_URL`) is not configured in this environment. Connect Neon PostgreSQL to persist and view live visitor telemetry.
+          Live analytics data is currently unavailable. Please try again later.
         </div>
       )}
 
