@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import { Plus_Jakarta_Sans, JetBrains_Mono, Bricolage_Grotesque, Figtree } from 'next/font/google'
 import { DataProvider } from '@/lib/store/DataContext'
 import { ThemeProvider } from '@/lib/store/ThemeContext'
+import { PortalAnalyticsTracker } from '@/components/PortalAnalyticsTracker'
 import './globals.css'
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -116,6 +117,7 @@ export default function RootLayout({
       <body className="font-sans antialiased bg-[#f8f9fa] dark:bg-[#0b0f17] text-slate-900 dark:text-slate-100 selection:bg-slate-900 selection:text-white dark:selection:bg-blue-600">
         <ThemeProvider>
           <DataProvider>
+            <PortalAnalyticsTracker />
             {children}
           </DataProvider>
         </ThemeProvider>

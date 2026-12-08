@@ -59,8 +59,10 @@ import {
   Server,
   Loader2,
   Cloud,
+  TrendingUp,
 } from 'lucide-react'
 import { ARCHIVED_TRAINING_VIDEOS, VideoItem } from '@/lib/data/trainingVideosData'
+import { trackPortalEvent } from '@/components/PortalAnalyticsTracker'
 
 export interface TrainingUser {
   id: string
@@ -392,6 +394,12 @@ export default function TrainingPortalPage() {
   const handleSelectVideo = (video: VideoItem) => {
     setSelectedVideo(video)
     setActiveTab('video')
+    trackPortalEvent({
+      eventType: 'video_play',
+      portal: 'training',
+      label: `${video.code}: ${video.title}`,
+      metadata: { videoId: video.id, code: video.code },
+    })
     const saved = videoProgressMap[video.id]
     const resumePos = saved && saved.currentTime > 3 && saved.percent < 95 ? saved.currentTime : 0
     pendingResumeTimeRef.current = resumePos > 0 ? resumePos : null
@@ -442,6 +450,12 @@ export default function TrainingPortalPage() {
     localStorage.setItem('kmm_completed_modules', JSON.stringify(updated))
     if (next) {
       recordLearningSeconds(5)
+      trackPortalEvent({
+        eventType: 'video_complete',
+        portal: 'training',
+        label: `Completed ${videoId}`,
+        metadata: { videoId },
+      })
     }
     showNotification(next ? '✓ Masterclass marked as completed! Milestone recorded.' : 'Module marked in progress.')
   }
@@ -1300,6 +1314,15 @@ export default function TrainingPortalPage() {
                       {masterclasses.length}
                     </span>
                   </button>
+
+                  <Link
+                    href="/analytics"
+                    onClick={() => setMobileSidebarOpen(false)}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-transparent transition cursor-pointer"
+                  >
+                    <TrendingUp className="size-4 text-sky-500" />
+                    <span>Visitors &amp; Analytics</span>
+                  </Link>
 
                   <div className="pt-3 mt-2 border-t border-slate-100 dark:border-white/5 space-y-1">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 py-1">

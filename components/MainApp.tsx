@@ -24,6 +24,8 @@ import { useLovetoonsData } from '@/lib/store/DataContext'
 import { AssetVisualPreview } from '@/components/AssetVisualPreview'
 import { AssetArchiveHub } from '@/components/AssetArchiveHub'
 import { ApprovalsWorkflow } from '@/components/ApprovalsWorkflow'
+import { AnalyticsDashboard } from '@/components/AnalyticsDashboard'
+import { trackPortalEvent } from '@/components/PortalAnalyticsTracker'
 import { AssetDetailsView } from '@/components/AssetDetailsView'
 import { ConfirmActionModal } from '@/components/ConfirmActionModal'
 import { ThemeToggle } from '@/components/ThemeToggle'
@@ -92,6 +94,7 @@ export const tabToPath: Record<string, string> = {
   'Approvals': '/approvals',
   'Audit Trail': '/audit',
   'Reports': '/reports',
+  'Analytics': '/analytics',
   'Settings': '/settings',
 }
 
@@ -108,6 +111,7 @@ export const pathToTab: Record<string, string> = {
   '/audit': 'Audit Trail',
   '/audit-trail': 'Audit Trail',
   '/reports': 'Reports',
+  '/analytics': 'Analytics',
   '/settings': 'Settings',
 }
 
@@ -123,6 +127,7 @@ export const queryToTab: Record<string, string> = {
   'audit': 'Audit Trail',
   'audit-trail': 'Audit Trail',
   'reports': 'Reports',
+  'analytics': 'Analytics',
   'settings': 'Settings',
 }
 
@@ -134,6 +139,7 @@ const nav = [
   ['Approvals', ClipboardCheck],
   ['Audit Trail', ScrollText],
   ['Reports', FileBarChart],
+  ['Analytics', Activity],
   ['Settings', Settings],
 ] as const
 
@@ -222,8 +228,8 @@ function Sidebar({
       if (label === 'Approvals' && isAgencyAdmin) {
         return false
       }
-      // System security audit log is restricted to Super Admin
-      if (label === 'Audit Trail' && !isSuperAdmin) {
+      // System security audit log & platform analytics are restricted to Super Admin
+      if ((label === 'Audit Trail' || label === 'Analytics') && !isSuperAdmin) {
         return false
       }
       // Executive portfolio risk reports is restricted to Super Admin and Reviewers
@@ -3306,6 +3312,13 @@ function AssetsPage({
         adaptationNotes: newAssetForm.adaptationNotes.trim() || undefined,
         chainOfTitleNotes: newAssetForm.chainOfTitleNotes.trim() || undefined,
       },
+    })
+
+    trackPortalEvent({
+      eventType: 'asset_create',
+      portal: 'ip_portal',
+      label: `Created ${newAssetForm.name.trim()}`,
+      metadata: { category: newAssetForm.category, agency: newAssetForm.agency },
     })
 
     setIsAddModalOpen(false)
@@ -7149,6 +7162,7 @@ function RelationshipsPage() {
     })
 
     showToast(`Linked "${sourceAsset.name}" to "${targetAsset.name}"`)
+
     setIsAddModalOpen(false)
     setRelDetails('')
   }
@@ -10004,7 +10018,7 @@ export function MainApp({
       if (typeof window !== 'undefined') {
         window.history.pushState(null, '', '/dashboard')
       }
-    } else if (active === 'Audit Trail' && !isSuperAdmin) {
+    } else if ((active === 'Audit Trail' || active === 'Analytics') && !isSuperAdmin) {
       setActive('Dashboard')
       if (typeof window !== 'undefined') {
         window.history.pushState(null, '', '/dashboard')
@@ -10200,6 +10214,8 @@ export function MainApp({
             <RelationshipsPage />
           ) : active === 'Audit Trail' ? (
             <AuditTrailPage setActiveNav={handleNavigate} />
+          ) : active === 'Analytics' ? (
+            <AnalyticsDashboard />
           ) : (
             <Dashboard setActiveNav={handleNavigate} />
           )}
