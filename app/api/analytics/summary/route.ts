@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { sql, isDatabaseConfigured } from '@/lib/db'
-import { ensureAnalyticsTables } from '@/app/api/analytics/track/route'
+import { getSql, checkDatabaseConfigured } from '@/lib/db'
+import { ensureAnalyticsTables } from '@/lib/analytics-db'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest) {
   try {
-    if (!isDatabaseConfigured) {
+    if (!checkDatabaseConfigured()) {
       return NextResponse.json({
         success: true,
         noDatabase: true,
@@ -31,6 +31,7 @@ export async function GET(req: NextRequest) {
     }
 
     await ensureAnalyticsTables()
+    const sql = getSql()
 
     const url = new URL(req.url)
     const rangeParam = url.searchParams.get('range') || '30d'
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest) {
         COUNT(*) FILTER (WHERE event_type = 'page_view')::int AS total_page_views,
         COUNT(*)::int AS total_events
       FROM portal_engagement_events
-      WHERE created_at >= NOW() - (${days} * INTERVAL '1 day')
+      WHERE created_at >= NOW() - make_interval(days => ${days}::int)
         AND (${portalFilter}::text IS NULL OR portal = ${portalFilter})
     `
 
@@ -55,7 +56,7 @@ export async function GET(req: NextRequest) {
       FROM (
         SELECT visitor_id
         FROM portal_engagement_events
-        WHERE created_at >= NOW() - (${days} * INTERVAL '1 day')
+        WHERE created_at >= NOW() - make_interval(days => ${days}::int)
           AND (${portalFilter}::text IS NULL OR portal = ${portalFilter})
         GROUP BY visitor_id
         HAVING COUNT(DISTINCT DATE(created_at)) > 1 OR COUNT(DISTINCT session_id) > 1
@@ -80,7 +81,7 @@ export async function GET(req: NextRequest) {
         COUNT(*) FILTER (WHERE event_type != 'page_view')::int AS actions,
         COUNT(*)::int AS total_events
       FROM portal_engagement_events
-      WHERE created_at >= NOW() - (${days} * INTERVAL '1 day')
+      WHERE created_at >= NOW() - make_interval(days => ${days}::int)
       GROUP BY portal
       ORDER BY total_events DESC
     `
@@ -96,7 +97,7 @@ export async function GET(req: NextRequest) {
         COUNT(*) FILTER (WHERE portal = 'ip_portal')::int AS ip_events,
         COUNT(*) FILTER (WHERE portal = 'landing')::int AS landing_events
       FROM portal_engagement_events
-      WHERE created_at >= NOW() - (${days} * INTERVAL '1 day')
+      WHERE created_at >= NOW() - make_interval(days => ${days}::int)
         AND (${portalFilter}::text IS NULL OR portal = ${portalFilter})
       GROUP BY DATE_TRUNC('day', created_at)
       ORDER BY DATE_TRUNC('day', created_at) ASC
@@ -109,7 +110,7 @@ export async function GET(req: NextRequest) {
         COUNT(*) FILTER (WHERE event_type = 'page_view')::int AS views,
         COUNT(DISTINCT visitor_id)::int AS unique_visitors
       FROM portal_engagement_events
-      WHERE created_at >= NOW() - (${days} * INTERVAL '1 day')
+      WHERE created_at >= NOW() - make_interval(days => ${days}::int)
         AND (${portalFilter}::text IS NULL OR portal = ${portalFilter})
       GROUP BY route, portal
       ORDER BY views DESC, unique_visitors DESC
@@ -124,7 +125,7 @@ export async function GET(req: NextRequest) {
         COUNT(*)::int AS count,
         COUNT(DISTINCT visitor_id)::int AS unique_visitors
       FROM portal_engagement_events
-      WHERE created_at >= NOW() - (${days} * INTERVAL '1 day')
+      WHERE created_at >= NOW() - make_interval(days => ${days}::int)
         AND event_type != 'page_view'
         AND (${portalFilter}::text IS NULL OR portal = ${portalFilter})
       GROUP BY event_type, COALESCE(label, event_type), portal
@@ -138,7 +139,7 @@ export async function GET(req: NextRequest) {
         COUNT(DISTINCT visitor_id)::int AS visitors,
         COUNT(*)::int AS sessions
       FROM portal_visitor_sessions
-      WHERE last_seen_at >= NOW() - (${days} * INTERVAL '1 day')
+      WHERE last_seen_at >= NOW() - make_interval(days => ${days}::int)
         AND (${portalFilter}::text IS NULL OR portal = ${portalFilter})
       GROUP BY COALESCE(device_type, 'Desktop')
       ORDER BY visitors DESC
@@ -150,7 +151,7 @@ export async function GET(req: NextRequest) {
         COUNT(DISTINCT visitor_id)::int AS visitors,
         COUNT(DISTINCT session_id)::int AS sessions
       FROM portal_visitor_sessions
-      WHERE last_seen_at >= NOW() - (${days} * INTERVAL '1 day')
+      WHERE last_seen_at >= NOW() - make_interval(days => ${days}::int)
         AND (${portalFilter}::text IS NULL OR portal = ${portalFilter})
       GROUP BY COALESCE(NULLIF(TRIM(agency), ''), 'Public / Unauthenticated')
       ORDER BY visitors DESC

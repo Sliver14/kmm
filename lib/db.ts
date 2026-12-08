@@ -1,6 +1,9 @@
 import { neon, type NeonQueryFunction } from '@neondatabase/serverless'
 
-const rawUrl = (process.env.DATABASE_URL || process.env.POSTGRES_URL || '').trim()
+function getCleanDbUrl(): string {
+  const raw = (process.env.DATABASE_URL || process.env.POSTGRES_URL || '').trim()
+  return raw.replace(/^["']|["']$/g, '')
+}
 
 function isValidPgUrl(value: string): boolean {
   if (!value) return false
@@ -12,15 +15,31 @@ function isValidPgUrl(value: string): boolean {
   }
 }
 
-export const isDatabaseConfigured = isValidPgUrl(rawUrl)
-
-if (!isDatabaseConfigured) {
-  console.warn('DATABASE_URL or POSTGRES_URL is missing or not a valid PostgreSQL URL')
+export function checkDatabaseConfigured(): boolean {
+  return isValidPgUrl(getCleanDbUrl())
 }
 
-// Neon serverless SQL client (only initialized when URL is valid)
-export const sql: NeonQueryFunction<false, false> = isDatabaseConfigured
-  ? neon(rawUrl)
-  : ((() => {
-      throw new Error('Database connection is not configured.')
-    }) as unknown as NeonQueryFunction<false, false>)
+export const isDatabaseConfigured = checkDatabaseConfigured()
+
+let cachedUrl = ''
+let cachedClient: NeonQueryFunction<false, false> | null = null
+
+export function getSql(): NeonQueryFunction<false, false> {
+  const url = getCleanDbUrl()
+  if (!isValidPgUrl(url)) {
+    throw new Error('Database connection is not configured.')
+  }
+  if (!cachedClient || cachedUrl !== url) {
+    cachedUrl = url
+    cachedClient = neon(url)
+  }
+  return cachedClient
+}
+
+// Backward-compatible tagged template export that resolves at call time
+export const sql: NeonQueryFunction<false, false> = ((
+  strings: TemplateStringsArray,
+  ...values: any[]
+) => {
+  return getSql()(strings, ...values)
+}) as unknown as NeonQueryFunction<false, false>

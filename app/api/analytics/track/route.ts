@@ -1,49 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { sql, isDatabaseConfigured } from '@/lib/db'
+import { getSql, checkDatabaseConfigured } from '@/lib/db'
+import { ensureAnalyticsTables } from '@/lib/analytics-db'
 
 export const dynamic = 'force-dynamic'
 
-let tablesEnsured = false
-
-export async function ensureAnalyticsTables() {
-  if (!isDatabaseConfigured || tablesEnsured) return
-  await sql`
-    CREATE TABLE IF NOT EXISTS portal_visitor_sessions (
-      session_id TEXT PRIMARY KEY,
-      visitor_id TEXT NOT NULL,
-      user_email TEXT,
-      user_name TEXT,
-      agency TEXT,
-      portal TEXT NOT NULL DEFAULT 'landing',
-      device_type TEXT,
-      browser TEXT,
-      referrer TEXT,
-      first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `
-  await sql`
-    CREATE TABLE IF NOT EXISTS portal_engagement_events (
-      id BIGSERIAL PRIMARY KEY,
-      session_id TEXT NOT NULL,
-      visitor_id TEXT NOT NULL,
-      portal TEXT NOT NULL DEFAULT 'landing',
-      event_type TEXT NOT NULL,
-      route TEXT NOT NULL,
-      label TEXT,
-      metadata JSONB,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `
-  await sql`CREATE INDEX IF NOT EXISTS idx_portal_events_created_at ON portal_engagement_events(created_at DESC)`
-  await sql`CREATE INDEX IF NOT EXISTS idx_portal_events_portal_created ON portal_engagement_events(portal, created_at DESC)`
-  await sql`CREATE INDEX IF NOT EXISTS idx_portal_sessions_visitor ON portal_visitor_sessions(visitor_id)`
-  tablesEnsured = true
-}
-
 export async function POST(req: NextRequest) {
   try {
-    if (!isDatabaseConfigured) {
+    if (!checkDatabaseConfigured()) {
       return NextResponse.json({ ok: true, skipped: 'no_database' })
     }
 
@@ -74,6 +37,7 @@ export async function POST(req: NextRequest) {
     }
 
     await ensureAnalyticsTables()
+    const sql = getSql()
 
     await sql`
       INSERT INTO portal_visitor_sessions (
@@ -118,6 +82,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true })
   } catch (error: any) {
     console.error('Analytics track error:', error)
-    return NextResponse.json({ ok: false, error: error?.message || 'Track failed' }, { status: 500 })
+    return NextResponse.json({ ok: false, error: 'Track failed' }, { status: 500 })
   }
 }
