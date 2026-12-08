@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { sql } from '@/lib/db'
+import { sql, isDatabaseConfigured } from '@/lib/db'
 
 export const dynamic = 'force-dynamic'
-
-const hasDatabase = Boolean(process.env.DATABASE_URL || process.env.POSTGRES_URL)
 
 let tablesEnsured = false
 
 export async function ensureAnalyticsTables() {
-  if (!hasDatabase || tablesEnsured) return
+  if (!isDatabaseConfigured || tablesEnsured) return
   await sql`
     CREATE TABLE IF NOT EXISTS portal_visitor_sessions (
       session_id TEXT PRIMARY KEY,
@@ -45,7 +43,7 @@ export async function ensureAnalyticsTables() {
 
 export async function POST(req: NextRequest) {
   try {
-    if (!hasDatabase) {
+    if (!isDatabaseConfigured) {
       return NextResponse.json({ ok: true, skipped: 'no_database' })
     }
 

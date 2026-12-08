@@ -142,7 +142,7 @@ export function AnalyticsDashboard() {
       })
       const data = await res.json()
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to load analytics')
+        throw new Error('Analytics service is temporarily unavailable.')
       }
       setNoDatabase(Boolean(data.noDatabase))
       setSummary(data.summary)

@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { sql } from '@/lib/db'
+import { sql, isDatabaseConfigured } from '@/lib/db'
 import { ensureAnalyticsTables } from '@/app/api/analytics/track/route'
 
 export const dynamic = 'force-dynamic'
 
-const hasDatabase = Boolean(process.env.DATABASE_URL || process.env.POSTGRES_URL)
-
 export async function GET(req: NextRequest) {
   try {
-    if (!hasDatabase) {
+    if (!isDatabaseConfigured) {
       return NextResponse.json({
         success: true,
         noDatabase: true,
@@ -204,7 +202,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error('Analytics summary error:', error)
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to load analytics summary' },
+      { success: false, error: 'Unable to load analytics data right now. Please check your database connection.' },
       { status: 500 }
     )
   }
