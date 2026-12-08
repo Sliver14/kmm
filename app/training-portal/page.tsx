@@ -99,8 +99,8 @@ export default function TrainingPortalPage() {
     )
   }, [currentUser])
 
-  // Navigation tab: 'overview' | 'video' | 'accreditation' | 'admin'
-  const [activeTab, setActiveTab] = useState<'overview' | 'video' | 'accreditation' | 'admin'>('overview')
+  // Navigation tab: 'overview' | 'video' | 'admin'
+  const [activeTab, setActiveTab] = useState<'overview' | 'video' | 'admin'>('overview')
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchFocused, setIsSearchFocused] = useState(false)
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
@@ -173,9 +173,17 @@ export default function TrainingPortalPage() {
   const [previewingVideo, setPreviewingVideo] = useState<VideoItem | null>(null)
 
   // Completed modules tracking (maps video.id to boolean)
-  const [completedModules, setCompletedModules] = useState<Record<string, boolean>>({
-    'vid-1': true,
-  })
+  const [completedModules, setCompletedModules] = useState<Record<string, boolean>>({})
+
+  // Per-video playback progress tracking (maps video.id to position, duration & %)
+  const [videoProgressMap, setVideoProgressMap] = useState<
+    Record<string, { currentTime: number; duration: number; percent: number; updatedAt: string }>
+  >({})
+
+  // Daily learning activity tracking (maps YYYY-MM-DD to seconds watched)
+  const [learningActivity, setLearningActivity] = useState<Record<string, number>>({})
+  const lastSavedTimeRef = useRef<number>(0)
+  const pendingResumeTimeRef = useRef<number | null>(null)
 
   const [toastMessage, setToastMessage] = useState('')
   const [copiedHash, setCopiedHash] = useState(false)
@@ -188,8 +196,12 @@ export default function TrainingPortalPage() {
     if (typeof window !== 'undefined') {
       if (darkActive) {
         document.documentElement.classList.add('dark')
+        document.documentElement.classList.remove('light')
+        document.documentElement.style.colorScheme = 'dark'
       } else {
         document.documentElement.classList.remove('dark')
+        document.documentElement.classList.add('light')
+        document.documentElement.style.colorScheme = 'light'
       }
     }
 
@@ -215,11 +227,19 @@ export default function TrainingPortalPage() {
       return
     }
 
-    // Load completed modules
+    // Load completed modules, video progress, and daily streak activity
     try {
       const savedModules = localStorage.getItem('kmm_completed_modules')
       if (savedModules) {
         setCompletedModules(JSON.parse(savedModules))
+      }
+      const savedProgress = localStorage.getItem('kmm_video_progress')
+      if (savedProgress) {
+        setVideoProgressMap(JSON.parse(savedProgress))
+      }
+      const savedActivity = localStorage.getItem('kmm_learning_activity')
+      if (savedActivity) {
+        setLearningActivity(JSON.parse(savedActivity))
       }
     } catch (e) {
       console.warn(e)
@@ -286,10 +306,8 @@ export default function TrainingPortalPage() {
 
         if (tabParam === 'admin') {
           setActiveTab(hasAdminAccess ? 'admin' : 'overview')
-        } else if (tabParam === 'video' || tabParam === 'watch') {
+        } else if (tabParam === 'video' || tabParam === 'watch' || tabParam === 'accreditation') {
           setActiveTab('video')
-        } else if (tabParam === 'accreditation') {
-          setActiveTab('accreditation')
         } else if (tabParam === 'overview') {
           setActiveTab('overview')
         } else if (hasAdminAccess) {
@@ -338,9 +356,32 @@ export default function TrainingPortalPage() {
     localStorage.setItem('kmm_training_theme', nextDark ? 'dark' : 'light')
     if (nextDark) {
       document.documentElement.classList.add('dark')
+      document.documentElement.classList.remove('light')
+      document.documentElement.style.colorScheme = 'dark'
     } else {
       document.documentElement.classList.remove('dark')
+      document.documentElement.classList.add('light')
+      document.documentElement.style.colorScheme = 'light'
     }
+  }
+
+  const getLocalDateKey = (d: Date) => {
+    const y = d.getFullYear()
+    const m = String(d.getMonth() + 1).padStart(2, '0')
+    const day = String(d.getDate()).padStart(2, '0')
+    return `${y}-${m}-${day}`
+  }
+
+  const recordLearningSeconds = (secondsDelta: number) => {
+    const todayKey = getLocalDateKey(new Date())
+    setLearningActivity((prev) => {
+      const next = {
+        ...prev,
+        [todayKey]: (prev[todayKey] || 0) + Math.max(0, Math.round(secondsDelta)),
+      }
+      localStorage.setItem('kmm_learning_activity', JSON.stringify(next))
+      return next
+    })
   }
 
   const showNotification = (msg: string) => {
@@ -351,11 +392,15 @@ export default function TrainingPortalPage() {
   const handleSelectVideo = (video: VideoItem) => {
     setSelectedVideo(video)
     setActiveTab('video')
-    setCurrentTime(0)
-    setTotalDuration(0)
+    const saved = videoProgressMap[video.id]
+    const resumePos = saved && saved.currentTime > 3 && saved.percent < 95 ? saved.currentTime : 0
+    pendingResumeTimeRef.current = resumePos > 0 ? resumePos : null
+    lastSavedTimeRef.current = 0
+    setCurrentTime(resumePos)
+    setTotalDuration(saved?.duration || 0)
     setIsPlaying(false)
     if (videoRef.current) {
-      videoRef.current.currentTime = 0
+      videoRef.current.currentTime = resumePos
       videoRef.current.play().catch(() => { })
     }
     // Smooth scroll to video player
@@ -395,8 +440,90 @@ export default function TrainingPortalPage() {
     const updated = { ...completedModules, [videoId]: next }
     setCompletedModules(updated)
     localStorage.setItem('kmm_completed_modules', JSON.stringify(updated))
+    if (next) {
+      recordLearningSeconds(5)
+    }
     showNotification(next ? '✓ Masterclass marked as completed! Milestone recorded.' : 'Module marked in progress.')
   }
+
+  const streakStats = useMemo(() => {
+    const now = new Date()
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+
+    // 1. Consecutive day streak (today or yesterday backward)
+    let dayStreak = 0
+    const checkDate = new Date(today)
+    if ((learningActivity[getLocalDateKey(checkDate)] || 0) <= 0) {
+      checkDate.setDate(checkDate.getDate() - 1)
+    }
+    while ((learningActivity[getLocalDateKey(checkDate)] || 0) > 0) {
+      dayStreak++
+      checkDate.setDate(checkDate.getDate() - 1)
+    }
+
+    // 2. Current week Monday–Sunday strip
+    const dayOfWeek = today.getDay() // 0 Sun .. 6 Sat
+    const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
+    const monday = new Date(today)
+    monday.setDate(today.getDate() + mondayOffset)
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+    const shortNames = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+
+    const currentWeekDays = dayNames.map((name, idx) => {
+      const d = new Date(monday)
+      d.setDate(monday.getDate() + idx)
+      const key = getLocalDateKey(d)
+      const secs = learningActivity[key] || 0
+      return {
+        day: name,
+        short: shortNames[idx],
+        num: d.getDate(),
+        dateKey: key,
+        seconds: secs,
+        active: secs > 0,
+        isToday: key === getLocalDateKey(today),
+      }
+    })
+
+    // 3. Weeks active in the last 4 weeks
+    let weeksActive = 0
+    for (let w = 0; w < 4; w++) {
+      let hasDayInWeek = false
+      for (let d = 0; d < 7; d++) {
+        const dt = new Date(monday)
+        dt.setDate(monday.getDate() - w * 7 + d)
+        if ((learningActivity[getLocalDateKey(dt)] || 0) > 0) {
+          hasDayInWeek = true
+          break
+        }
+      }
+      if (hasDayInWeek) weeksActive++
+    }
+
+    // 4. Weekly watch time totals & bar heights
+    const weeklySeconds = currentWeekDays.reduce((sum, d) => sum + d.seconds, 0)
+    const maxSecs = Math.max(60, ...currentWeekDays.map((d) => d.seconds))
+    const hrs = Math.floor(weeklySeconds / 3600)
+    const mins = Math.floor((weeklySeconds % 3600) / 60)
+    const weeklyWatchTotalLabel = hrs > 0 ? `${hrs} hrs ${mins} mins` : `${mins} mins`
+    const currentMonthLabel = today.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+
+    const dailyBars = currentWeekDays.map((d) => ({
+      day: d.short,
+      height: d.seconds > 0 ? `${Math.max(18, Math.round((d.seconds / maxSecs) * 100))}%` : '10%',
+      active: d.active,
+      minutes: Math.round(d.seconds / 60),
+    }))
+
+    return {
+      dayStreak,
+      weeksActive,
+      currentMonthLabel,
+      currentWeekDays,
+      weeklyWatchTotalLabel,
+      dailyBars,
+    }
+  }, [learningActivity])
 
   const formatSeconds = (sec: number) => {
     if (!Number.isFinite(sec) || sec < 0) return '00:00'
@@ -1235,20 +1362,6 @@ export default function TrainingPortalPage() {
                     </span>
                   </button>
 
-                  <button
-                    onClick={() => {
-                      setActiveTab('accreditation')
-                      setMobileSidebarOpen(false)
-                    }}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${activeTab === 'accreditation'
-                      ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 font-bold border border-amber-500/20'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 border border-transparent'
-                      }`}
-                  >
-                    <GraduationCap className={`size-4 ${activeTab === 'accreditation' ? 'text-amber-500' : 'text-slate-400'}`} />
-                    <span>Accreditation Certificate</span>
-                  </button>
-
                   {isPortalAdmin && isLearnerPreviewMode && (
                     <div className="pt-3 mt-2 border-t border-slate-100 dark:border-white/5">
                       <button
@@ -1363,9 +1476,7 @@ export default function TrainingPortalPage() {
                         ? selectedVideo
                           ? selectedVideo.title
                           : 'Masterclass Video Catalog'
-                        : activeTab === 'accreditation'
-                          ? 'Accreditation Certificate'
-                          : 'Training Portal Admin Dashboard'}
+                        : 'Training Portal Admin Dashboard'}
                   </h1>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block truncate">
                     {activeTab === 'video' && selectedVideo
@@ -1739,36 +1850,44 @@ export default function TrainingPortalPage() {
                         </div>
 
                         {/* Progress Bar */}
-                        <div className="space-y-1.5">
-                          <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full transition-all duration-500"
-                              style={{ width: completedModules[masterclasses[0].id] ? '100%' : '65%' }}
-                            />
-                          </div>
-                          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                            <span className="flex items-center gap-1">
-                              <BookOpen className="size-3 text-amber-500" />
-                              <span>{masterclasses[0].code} &bull; {masterclasses[0].duration}</span>
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Clock className="size-3 text-slate-400" />
-                              <span>{completedModules[masterclasses[0].id] ? 'Completed' : 'In Progress'}</span>
-                            </span>
-                          </div>
-                        </div>
+                        {(() => {
+                          const v = masterclasses[0]
+                          const pct = completedModules[v.id] ? 100 : (videoProgressMap[v.id]?.percent || 0)
+                          return (
+                            <>
+                              <div className="space-y-1.5">
+                                <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full transition-all duration-500"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                                  <span className="flex items-center gap-1">
+                                    <BookOpen className="size-3 text-amber-500" />
+                                    <span>{v.code} &bull; {v.duration}</span>
+                                  </span>
+                                  <span className="flex items-center gap-1">
+                                    <Clock className="size-3 text-slate-400" />
+                                    <span>{completedModules[v.id] ? 'Completed (100%)' : pct > 0 ? `${pct}% Watched` : 'Not Started'}</span>
+                                  </span>
+                                </div>
+                              </div>
 
-                        <div className="pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between text-xs font-bold text-amber-600 dark:text-amber-400">
-                          <span>{completedModules[masterclasses[0].id] ? 'Review Video' : 'Resume Masterclass'}</span>
-                          <span className="group-hover:translate-x-1 transition-transform">➔</span>
-                        </div>
+                              <div className="pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between text-xs font-bold text-amber-600 dark:text-amber-400">
+                                <span>{completedModules[v.id] ? 'Review Video' : pct > 0 ? 'Resume Masterclass' : 'Start Masterclass'}</span>
+                                <span className="group-hover:translate-x-1 transition-transform">➔</span>
+                              </div>
+                            </>
+                          )
+                        })()}
                       </div>
                     )}
 
                     {/* Course 2 */}
-                    {(masterclasses[1] || masterclasses[0]) && (
+                    {masterclasses[1] && (
                       <div
-                        onClick={() => handleSelectVideo(masterclasses[1] || masterclasses[0])}
+                        onClick={() => handleSelectVideo(masterclasses[1])}
                         className="p-5 rounded-2xl bg-white dark:bg-[#151928] border border-slate-200/80 dark:border-white/10 shadow-xs hover:border-sky-500/50 dark:hover:border-sky-400/50 transition cursor-pointer space-y-4 group"
                       >
                         <div className="flex items-start gap-3.5">
@@ -1777,38 +1896,46 @@ export default function TrainingPortalPage() {
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-                              {(masterclasses[1] || masterclasses[0]).categoryLabel}
+                              {masterclasses[1].categoryLabel}
                             </div>
                             <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white truncate group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
-                              {(masterclasses[1] || masterclasses[0]).title}
+                              {masterclasses[1].title}
                             </h3>
                           </div>
                         </div>
 
                         {/* Progress Bar (Sky accent) */}
-                        <div className="space-y-1.5">
-                          <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-gradient-to-r from-sky-500 to-blue-600 rounded-full w-full"
-                              style={{ width: completedModules[(masterclasses[1] || masterclasses[0]).id] ? '100%' : '40%' }}
-                            />
-                          </div>
-                          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                            <span className="flex items-center gap-1">
-                              <BookOpen className="size-3 text-sky-500" />
-                              <span>{(masterclasses[1] || masterclasses[0]).code} &bull; {(masterclasses[1] || masterclasses[0]).duration}</span>
-                            </span>
-                            <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                              <CheckCircle2 className="size-3" />
-                              <span>{completedModules[(masterclasses[1] || masterclasses[0]).id] ? 'Completed' : 'Curriculum Track'}</span>
-                            </span>
-                          </div>
-                        </div>
+                        {(() => {
+                          const v = masterclasses[1]
+                          const pct = completedModules[v.id] ? 100 : (videoProgressMap[v.id]?.percent || 0)
+                          return (
+                            <>
+                              <div className="space-y-1.5">
+                                <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full bg-gradient-to-r from-sky-500 to-blue-600 rounded-full transition-all duration-500"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                                  <span className="flex items-center gap-1">
+                                    <BookOpen className="size-3 text-sky-500" />
+                                    <span>{v.code} &bull; {v.duration}</span>
+                                  </span>
+                                  <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                                    <CheckCircle2 className="size-3" />
+                                    <span>{completedModules[v.id] ? 'Completed (100%)' : pct > 0 ? `${pct}% Watched` : 'Not Started'}</span>
+                                  </span>
+                                </div>
+                              </div>
 
-                        <div className="pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between text-xs font-bold text-sky-600 dark:text-sky-400">
-                          <span>Review Masterclass</span>
-                          <span className="group-hover:translate-x-1 transition-transform">➔</span>
-                        </div>
+                              <div className="pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between text-xs font-bold text-sky-600 dark:text-sky-400">
+                                <span>{completedModules[v.id] ? 'Review Video' : pct > 0 ? 'Resume Masterclass' : 'Start Masterclass'}</span>
+                                <span className="group-hover:translate-x-1 transition-transform">➔</span>
+                              </div>
+                            </>
+                          )
+                        })()}
                       </div>
                     )}
                   </div>
@@ -2106,11 +2233,25 @@ export default function TrainingPortalPage() {
                             {video.duration}
                           </span>
 
-                          {completedModules[video.id] && (
+                          {completedModules[video.id] ? (
                             <span className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500 text-white flex items-center gap-1 shadow-md">
                               <Check className="size-2.5 stroke-3" />
                               <span>Completed</span>
                             </span>
+                          ) : (videoProgressMap[video.id]?.percent || 0) > 0 ? (
+                            <span className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-500 text-slate-950 shadow-md">
+                              {videoProgressMap[video.id].percent}% Watched
+                            </span>
+                          ) : null}
+
+                          {/* Live Card Progress Strip */}
+                          {(completedModules[video.id] || (videoProgressMap[video.id]?.percent || 0) > 0) && (
+                            <div className="absolute inset-x-0 bottom-0 h-1 bg-black/50">
+                              <div
+                                className={`h-full ${completedModules[video.id] ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                                style={{ width: `${completedModules[video.id] ? 100 : (videoProgressMap[video.id]?.percent || 0)}%` }}
+                              />
+                            </div>
                           )}
                         </div>
 
@@ -2304,6 +2445,11 @@ export default function TrainingPortalPage() {
                         if (Number.isFinite(dur) && dur > 0) {
                           setTotalDuration(dur)
                         }
+                        if (pendingResumeTimeRef.current && pendingResumeTimeRef.current > 0) {
+                          e.currentTarget.currentTime = pendingResumeTimeRef.current
+                          setCurrentTime(pendingResumeTimeRef.current)
+                          pendingResumeTimeRef.current = null
+                        }
                       }}
                       onDurationChange={(e) => {
                         const dur = e.currentTarget.duration
@@ -2314,10 +2460,36 @@ export default function TrainingPortalPage() {
                       onPlay={() => setIsPlaying(true)}
                       onPause={() => setIsPlaying(false)}
                       onTimeUpdate={(e) => {
-                        setCurrentTime(e.currentTarget.currentTime)
+                        const pos = e.currentTarget.currentTime
                         const dur = e.currentTarget.duration
-                        if (Number.isFinite(dur) && dur > 0 && dur !== totalDuration) {
-                          setTotalDuration(dur)
+                        setCurrentTime(pos)
+                        if (Number.isFinite(dur) && dur > 0) {
+                          if (dur !== totalDuration) {
+                            setTotalDuration(dur)
+                          }
+                          // Save progress & streak watch time every ~2 seconds
+                          if (Math.abs(pos - lastSavedTimeRef.current) >= 2) {
+                            const delta = Math.min(5, Math.max(1, pos - lastSavedTimeRef.current))
+                            lastSavedTimeRef.current = pos
+                            const pct = Math.min(100, Math.round((pos / dur) * 100))
+                            setVideoProgressMap((prev) => {
+                              const next = {
+                                ...prev,
+                                [selectedVideo.id]: {
+                                  currentTime: pos,
+                                  duration: dur,
+                                  percent: pct,
+                                  updatedAt: new Date().toISOString(),
+                                },
+                              }
+                              localStorage.setItem('kmm_video_progress', JSON.stringify(next))
+                              return next
+                            })
+                            recordLearningSeconds(delta)
+                            if (pct >= 90 && !completedModules[selectedVideo.id]) {
+                              toggleModuleCompletion(selectedVideo.id)
+                            }
+                          }
                         }
                       }}
                       onEnded={() => {
@@ -2423,13 +2595,6 @@ export default function TrainingPortalPage() {
                         <Award className="size-3.5 text-amber-500" />
                         <span>★ 5.0 Ministry Certified</span>
                       </span>
-                      <button
-                        onClick={() => setActiveTab('accreditation')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/40 hover:underline cursor-pointer"
-                      >
-                        <GraduationCap className="size-3.5" />
-                        <span>View Accreditation Certificate</span>
-                      </button>
                     </div>
                   </div>
                 </div>
@@ -2542,124 +2707,6 @@ export default function TrainingPortalPage() {
             {/* ========================================================= */}
             {/* TAB 3: ACCREDITATION CERTIFICATE (Full In-Page View)      */}
             {/* ========================================================= */}
-            {activeTab === 'accreditation' && (
-              <div className="space-y-6 animate-in fade-in duration-200 max-w-3xl mx-auto">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                      Statutory IP Accreditation
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Institutional accreditation credential for children&apos;s media contributors.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setActiveTab('video')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
-                  >
-                    <span>&larr; Back to Video</span>
-                  </button>
-                </div>
-
-                {/* The Certificate Frame */}
-                <div className="relative w-full bg-white dark:bg-[#151928] rounded-3xl border-2 border-amber-500/40 shadow-2xl p-6 sm:p-10 space-y-6">
-                  {/* Decorative Corner Seals */}
-                  <div className="absolute top-4 left-4 size-3 border-t-2 border-l-2 border-amber-500" />
-                  <div className="absolute top-4 right-4 size-3 border-t-2 border-r-2 border-amber-500" />
-                  <div className="absolute bottom-4 left-4 size-3 border-b-2 border-l-2 border-amber-500" />
-                  <div className="absolute bottom-4 right-4 size-3 border-b-2 border-r-2 border-amber-500" />
-
-                  {/* Certificate Header */}
-                  <div className="text-center space-y-3 border-b border-amber-500/20 pb-6">
-                    <div className="relative size-16 mx-auto rounded-2xl bg-white p-2 border border-amber-500/40 flex items-center justify-center shadow-lg">
-                      <Image
-                        src="/kmm-logo.png"
-                        alt="Kiddies Media Ministry"
-                        width={56}
-                        height={56}
-                        className="object-contain"
-                      />
-                    </div>
-                    <div className="text-[11px] font-bold uppercase tracking-widest text-amber-600 dark:text-amber-400">
-                      Kiddies Media Ministry Academy
-                    </div>
-                    <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-                      Certificate of Statutory IP Accreditation
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
-                      Issued in accordance with Loveworld Kingdom Child Protection &amp; Sovereign Copyright Directives
-                    </p>
-                  </div>
-
-                  {/* Certificate Body */}
-                  <div className="text-center space-y-3 py-4">
-                    <div className="text-xs uppercase tracking-widest text-slate-400 font-bold">This certifies that</div>
-                    <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white underline decoration-amber-500 decoration-2 underline-offset-8">
-                      {currentUser?.name || 'Barrister Lillian Okoye'}
-                    </div>
-                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                      {currentUser?.agency || 'Lovetoons Content Operations'}
-                    </div>
-                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-lg mx-auto leading-relaxed pt-3">
-                      Has satisfactorily completed all curricular requirements under <b>{(selectedVideo || masterclasses[0] || ARCHIVED_TRAINING_VIDEOS[0]).code}: {(selectedVideo || masterclasses[0] || ARCHIVED_TRAINING_VIDEOS[0]).title}</b>, validating sovereign chain of title, Work-for-Hire covenants, parental consent deeds, and AI transparency.
-                    </p>
-                  </div>
-
-                  {/* Verification Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-6 border-t border-amber-500/20 text-[11px]">
-                    <div>
-                      <span className="block text-slate-400 text-[10px] uppercase font-bold">Officer ID</span>
-                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{currentUser?.id || 'TP-OFFICER-001'}</span>
-                    </div>
-                    <div>
-                      <span className="block text-slate-400 text-[10px] uppercase font-bold">Certificate Hash</span>
-                      <span className="font-mono font-bold text-amber-600 dark:text-amber-400">KMM-ACR-2026-{(selectedVideo || masterclasses[0] || ARCHIVED_TRAINING_VIDEOS[0]).id.toUpperCase()}</span>
-                    </div>
-                    <div>
-                      <span className="block text-slate-400 text-[10px] uppercase font-bold">Authority</span>
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">Legal Directorate</span>
-                    </div>
-                    <div>
-                      <span className="block text-slate-400 text-[10px] uppercase font-bold">Status</span>
-                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">✓ Verified &amp; Signed</span>
-                    </div>
-                  </div>
-
-                  {/* Action Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-white/10">
-                    <button
-                      onClick={() => {
-                        const hashId = (selectedVideo || masterclasses[0] || ARCHIVED_TRAINING_VIDEOS[0]).id.toUpperCase()
-                        navigator.clipboard.writeText(`https://kmm-portal.internal/verify/KMM-ACR-2026-${hashId}`)
-                        setCopiedHash(true)
-                        setTimeout(() => setCopiedHash(false), 2000)
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
-                    >
-                      {copiedHash ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
-                      <span>{copiedHash ? 'Link Copied' : 'Copy Verification Link'}</span>
-                    </button>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => window.print()}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer"
-                      >
-                        <Printer className="size-3.5 text-amber-500" />
-                        <span>Print PDF</span>
-                      </button>
-                      <button
-                        onClick={() => setActiveTab('overview')}
-                        className="px-5 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer shadow-xs"
-                      >
-                        Save to Profile
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* ========================================================= */}
             {/* TAB 4: ADMIN DASHBOARD & MASTERCLASSES UPLOAD             */}
             {/* STRICTLY RESTRICTED TO ROLE: PORTAL ADMIN                 */}
@@ -3179,12 +3226,12 @@ export default function TrainingPortalPage() {
                     </div>
                   </div>
 
-                  {/* 3 Stats in Row (Flame / Target / Trophy - Just like inspiration) */}
+                  {/* 3 Stats in Row */}
                   <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-200/60 dark:border-white/10 text-center">
                     <div className="space-y-0.5">
                       <div className="flex items-center justify-center gap-1 text-xs font-black text-slate-900 dark:text-white">
                         <Flame className="size-3 text-orange-500 fill-orange-500" />
-                        <span>07</span>
+                        <span>{String(streakStats.dayStreak).padStart(2, '0')}</span>
                       </div>
                       <div className="text-[9px] font-bold text-slate-400 uppercase">Days Streak</div>
                     </div>
@@ -3192,17 +3239,17 @@ export default function TrainingPortalPage() {
                     <div className="space-y-0.5 border-x border-slate-200/60 dark:border-white/10">
                       <div className="flex items-center justify-center gap-1 text-xs font-black text-slate-900 dark:text-white">
                         <Target className="size-3 text-rose-500" />
-                        <span>04</span>
+                        <span>{String(completedCount).padStart(2, '0')}</span>
                       </div>
-                      <div className="text-[9px] font-bold text-slate-400 uppercase">Goals Month</div>
+                      <div className="text-[9px] font-bold text-slate-400 uppercase">Completed</div>
                     </div>
 
                     <div className="space-y-0.5">
                       <div className="flex items-center justify-center gap-1 text-xs font-black text-slate-900 dark:text-white">
                         <Trophy className="size-3 text-amber-500" />
-                        <span>01</span>
+                        <span>{streakStats.weeksActive}/4</span>
                       </div>
-                      <div className="text-[9px] font-bold text-slate-400 uppercase">Directorate</div>
+                      <div className="text-[9px] font-bold text-slate-400 uppercase">Weeks Active</div>
                     </div>
                   </div>
                 </div>
@@ -3245,29 +3292,24 @@ export default function TrainingPortalPage() {
                       <span className="font-bold text-xs text-slate-900 dark:text-white">Weekly Streak</span>
                       <Info className="size-3 text-slate-400" />
                     </div>
-                    <span className="text-[10px] font-bold text-slate-500 bg-white dark:bg-slate-700 px-2 py-0.5 rounded-full border border-slate-200 dark:border-white/10">
-                      May 2026
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-300 bg-white dark:bg-slate-700 px-2 py-0.5 rounded-full border border-slate-200 dark:border-white/10">
+                      {streakStats.currentMonthLabel}
                     </span>
                   </div>
 
                   {/* 7 Day Calendar Strip */}
                   <div className="space-y-2">
-                    <div className="text-[10px] font-semibold text-slate-400">4/4 Weeks Active</div>
+                    <div className="text-[10px] font-semibold text-slate-400">{streakStats.weeksActive}/4 Weeks Active</div>
                     <div className="grid grid-cols-7 gap-1.5 text-center">
-                      {[
-                        { day: 'Mon', num: 29, active: true },
-                        { day: 'Tue', num: 30, active: true },
-                        { day: 'Wed', num: 31, active: true },
-                        { day: 'Thu', num: 1, active: true },
-                        { day: 'Fri', num: 2, active: false },
-                        { day: 'Sat', num: 3, active: false },
-                        { day: 'Sun', num: 4, active: false },
-                      ].map((item, i) => (
+                      {streakStats.currentWeekDays.map((item, i) => (
                         <div
                           key={i}
+                          title={`${item.dateKey}: ${Math.round(item.seconds / 60)}m watched`}
                           className={`py-2 px-1 rounded-xl text-center transition ${item.active
                             ? 'bg-gradient-to-b from-amber-500 to-orange-500 text-slate-950 font-black shadow-xs'
-                            : 'bg-white dark:bg-slate-700/60 text-slate-600 dark:text-slate-400'
+                            : item.isToday
+                              ? 'bg-amber-500/15 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40'
+                              : 'bg-white dark:bg-slate-700/60 text-slate-600 dark:text-slate-400'
                             }`}
                         >
                           <div className="text-[8px] uppercase tracking-wider">{item.day}</div>
@@ -3308,33 +3350,21 @@ export default function TrainingPortalPage() {
                       <span className="font-bold text-xs text-slate-900 dark:text-white">Weekly Watch Time</span>
                       <Info className="size-3 text-slate-400" />
                     </div>
-                    <span className="text-[10px] font-bold text-slate-500 bg-white dark:bg-slate-700 px-2 py-0.5 rounded-full border border-slate-200 dark:border-white/10">
-                      May 2026
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-300 bg-white dark:bg-slate-700 px-2 py-0.5 rounded-full border border-slate-200 dark:border-white/10">
+                      {streakStats.currentMonthLabel}
                     </span>
                   </div>
 
                   {/* Bar Chart Visualization */}
                   <div className="space-y-2">
-                    <div className="text-[10px] font-semibold text-slate-400">Total: 4 hrs 24 mins</div>
-                    <div className="h-28 flex items-end justify-between gap-2 pt-6 px-1 relative">
-                      <div className="absolute top-0 left-[48%] -translate-x-1/2 px-2 py-0.5 rounded-md bg-slate-950 text-white text-[9px] font-mono font-bold shadow-md">
-                        4:24m
-                      </div>
-
-                      {[
-                        { day: 'M', height: '40%', active: false },
-                        { day: 'T', height: '65%', active: false },
-                        { day: 'W', height: '50%', active: false },
-                        { day: 'T', height: '90%', active: true },
-                        { day: 'F', height: '20%', active: false },
-                        { day: 'S', height: '35%', active: false },
-                        { day: 'S', height: '15%', active: false },
-                      ].map((bar, idx) => (
-                        <div key={idx} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+                    <div className="text-[10px] font-semibold text-slate-400">Total: {streakStats.weeklyWatchTotalLabel}</div>
+                    <div className="h-28 flex items-end justify-between gap-2 pt-4 px-1 relative">
+                      {streakStats.dailyBars.map((bar, idx) => (
+                        <div key={idx} className="flex-1 flex flex-col items-center gap-1 h-full justify-end" title={`${bar.minutes} mins`}>
                           <div
                             className={`w-full rounded-t-md transition-all ${bar.active
                               ? 'bg-gradient-to-t from-orange-500 to-amber-500 shadow-xs'
-                              : 'bg-slate-200 dark:bg-slate-700/70 hover:bg-slate-300'
+                              : 'bg-slate-200 dark:bg-slate-700/70 hover:bg-slate-300 dark:hover:bg-slate-600'
                               }`}
                             style={{ height: bar.height }}
                           />
@@ -3343,32 +3373,6 @@ export default function TrainingPortalPage() {
                       ))}
                     </div>
                   </div>
-                </div>
-
-                {/* Official Digital Certificate Card */}
-                <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30 space-y-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="size-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center">
-                      <Award className="size-4" />
-                    </div>
-                    <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                        Accreditation Seal
-                      </div>
-                      <div className="font-extrabold text-xs text-slate-900 dark:text-white">
-                        Official KMM IP Credential
-                      </div>
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug">
-                    Certified status for Lovetoons and Children&apos;s Media content producers.
-                  </p>
-                  <button
-                    onClick={() => setActiveTab('accreditation')}
-                    className="w-full py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-xs hover:opacity-90 transition cursor-pointer text-center"
-                  >
-                    View Official Certificate
-                  </button>
                 </div>
               </>
             )}
