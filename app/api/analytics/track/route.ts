@@ -64,6 +64,22 @@ export async function POST(req: NextRequest) {
         agency = COALESCE(EXCLUDED.agency, portal_visitor_sessions.agency)
     `
 
+    // Server-side deduplication: skip identical event for the same session within 10 seconds
+    const existingDup = await sql`
+      SELECT 1
+      FROM portal_engagement_events
+      WHERE session_id = ${String(sessionId)}
+        AND event_type = ${String(eventType)}
+        AND route = ${String(route)}
+        AND COALESCE(label, '') = ${label ? String(label) : ''}
+        AND created_at >= NOW() - INTERVAL '10 seconds'
+      LIMIT 1
+    `
+
+    if (existingDup.length > 0) {
+      return NextResponse.json({ ok: true, deduplicated: true })
+    }
+
     await sql`
       INSERT INTO portal_engagement_events (
         session_id, visitor_id, portal, event_type, route, label, metadata

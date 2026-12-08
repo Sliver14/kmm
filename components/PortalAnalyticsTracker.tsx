@@ -67,6 +67,13 @@ function getDeviceInfo() {
   return { deviceType, browser }
 }
 
+const recentEventTimestamps = new Map<string, number>()
+
+function normalizeRoute(route: string): string {
+  const clean = route.split('?')[0].split('#')[0].replace(/\/+$/, '')
+  return clean || '/'
+}
+
 export function trackPortalEvent(params: {
   eventType: string
   portal?: PortalKey
@@ -75,10 +82,20 @@ export function trackPortalEvent(params: {
   metadata?: Record<string, any>
 }) {
   if (typeof window === 'undefined') return
-  const pathname = params.route || window.location.pathname || '/'
+  const pathname = normalizeRoute(params.route || window.location.pathname || '/')
   const portal = params.portal || classifyPortal(pathname)
   const { visitorId, sessionId } = getOrCreateIds()
   if (!visitorId || !sessionId) return
+
+  // Deduplicate identical events within a short window (prevents StrictMode / double-click duplicates)
+  const dedupKey = `${sessionId}:${params.eventType}:${pathname}:${params.label || ''}`
+  const now = Date.now()
+  const cooldownMs = params.eventType === 'page_view' ? 10000 : 5000
+  const prevTime = recentEventTimestamps.get(dedupKey)
+  if (prevTime && now - prevTime < cooldownMs) {
+    return
+  }
+  recentEventTimestamps.set(dedupKey, now)
 
   const { userEmail, userName, agency } = getUserContext()
   const { deviceType, browser } = getDeviceInfo()
@@ -123,13 +140,14 @@ export function PortalAnalyticsTracker() {
 
   useEffect(() => {
     if (!pathname) return
-    if (lastTrackedRef.current === pathname) return
-    lastTrackedRef.current = pathname
+    const normalized = normalizeRoute(pathname)
+    if (lastTrackedRef.current === normalized) return
+    lastTrackedRef.current = normalized
     trackPortalEvent({
       eventType: 'page_view',
-      route: pathname,
-      portal: classifyPortal(pathname),
-      label: `Viewed ${pathname}`,
+      route: normalized,
+      portal: classifyPortal(normalized),
+      label: `Viewed ${normalized}`,
     })
   }, [pathname])
 
