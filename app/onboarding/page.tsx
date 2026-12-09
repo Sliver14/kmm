@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { ShieldCheck, Tv, Users2, Phone, Mail, MapPin } from 'lucide-react'
+import { ShieldCheck, Tv, Users2, Phone, MapPin } from 'lucide-react'
 import { KmmPageShell } from '@/components/KmmPageShell'
 import { MinistryOnboardingForm } from '@/components/MinistryOnboardingForm'
 
@@ -83,23 +83,22 @@ export default function OnboardingPage() {
           </div>
 
           <div className="pt-5 border-t border-white/10 space-y-3 text-xs text-[#dbe6ff]">
-            <div className="flex items-center gap-3">
+            <a
+              href="https://kingschat.online/user/kmm_doo"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 hover:text-[#ffc21a] transition-colors"
+            >
               <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-[#ffc21a]">
                 <Phone className="size-3.5" />
               </span>
-              <span className="font-semibold">+234 803 000 0000 / Kingschat Direct</span>
-            </div>
+              <span className="font-semibold">KingsChat: @kmm_doo ↗</span>
+            </a>
             <div className="flex items-center gap-3">
               <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-[#8fd8ff]">
                 <MapPin className="size-3.5" />
               </span>
               <span className="font-semibold">Central Secretariat &amp; Rights Registry</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-[#19c37d]">
-                <Mail className="size-3.5" />
-              </span>
-              <span className="font-semibold">kmm.secretariat@loveworld.org</span>
             </div>
           </div>
         </aside>

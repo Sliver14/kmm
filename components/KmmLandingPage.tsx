@@ -255,9 +255,9 @@ export default function KmmLandingPage() {
     el.style.setProperty('--my', `${e.clientY - rect.top}px`)
   }
 
-  const handleCopyEmail = async () => {
+  const handleCopyKingschat = async () => {
     try {
-      await navigator.clipboard.writeText('governance@kiddiesmediaministry.org')
+      await navigator.clipboard.writeText('@kmm_doo')
     } catch {
       // Ignore clipboard permission errors in non-HTTPS contexts
     }
@@ -1619,22 +1619,23 @@ export default function KmmLandingPage() {
             </div>
             <div className="cgrid">
               <div>
-                <small>Email</small>
-                <p id="email">governance@kiddiesmediaministry.org</p>
+                <small>KingsChat</small>
+                <p id="kingschat">@kmm_doo</p>
                 <div className="acts">
                   <a
                     className="btn night sm"
-                    id="mailbtn"
-                    href={`mailto:governance@kiddiesmediaministry.org?subject=${encodeURIComponent(activeEnquiry)}`}
+                    href="https://kingschat.online/user/kmm_doo"
+                    target="_blank"
+                    rel="noopener noreferrer"
                   >
-                    Write to us
+                    Message on KingsChat
                   </a>
-                  <button type="button" className="mini" id="copy" onClick={handleCopyEmail}>
-                    {copiedEmail ? 'Copied' : 'Copy email'}
+                  <button type="button" className="mini" id="copy" onClick={handleCopyKingschat}>
+                    {copiedEmail ? 'Copied @kmm_doo' : 'Copy handle'}
                   </button>
                 </div>
                 <p className="route" id="route" aria-live="polite">
-                  Subject: {activeEnquiry}
+                  Enquiry: {activeEnquiry}
                 </p>
               </div>
               <div>
