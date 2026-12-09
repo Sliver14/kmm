@@ -1530,7 +1530,7 @@ export default function KmmLandingPage() {
                 <span className="chipx">Official ministry waitlist &amp; verification</span>
                 <h2>Onboard your ministry or department</h2>
                 <p>
-                  Whether you represent a Church Zone, Children&apos;s Ministry department, or media
+                  Whether you represent a Children&apos;s Ministry department, or media
                   production unit, onboarding gives you dedicated IP Portal credentials to register
                   your productions and keep rights, consents, and approvals on one record. Our
                   secretariat verifies governance mandates, chain-of-title records, and child safety
