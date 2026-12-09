@@ -706,10 +706,10 @@ export default function KmmLandingPage() {
                 </defs>
                 <g className="ring">
                   <text
-                    fontFamily="Bricolage Grotesque,sans-serif"
+                    fontFamily="'Bricolage Grotesque', sans-serif"
                     fontWeight="700"
-                    fontSize="15.5"
-                    letterSpacing="2.9"
+                    fontSize="11.2"
+                    letterSpacing="1.6"
                     fill="#0a1530"
                   >
                     <textPath href="#ringpath">
