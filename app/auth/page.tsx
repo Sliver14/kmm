@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import {
   Lock,
@@ -11,15 +12,15 @@ import {
   Briefcase,
   Eye,
   EyeOff,
-  Sun,
-  Moon,
   ArrowRight,
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
   ShieldCheck,
+  BookOpen,
+  FileCheck2,
 } from 'lucide-react'
+import { KmmPageShell } from '@/components/KmmPageShell'
 
 export interface TrainingUser {
   id: string
@@ -36,36 +37,9 @@ export interface TrainingUser {
   registeredAt: string
 }
 
-const MINISTRIES_AND_AGENCIES = [
-  "Children's Ministry",
-  'Lovetoons Animation',
-  'Publishing Agency',
-  'Digital Agency',
-  'Academy Agency',
-  'Educational Agency',
-  'Healing School Kids',
-  'Global Youth Leaders Forum Kids',
-  'Teens & Youth Ministry',
-  'Other Ministry / Department',
-]
-
-const STANDARD_ROLES = [
-  'Portal Admin',
-  'Administrator & Directorate Lead',
-  'Child Safeguarding Officer',
-  'Content Reviewer & Policy Officer',
-  'Lead Animator / Director',
-  'Scriptwriter & Storyboarder',
-  'Voice Actor / Audio Engineer',
-  'Sunday School Teacher & Educator',
-  'Broadcast Compliance Reviewer',
-]
-
 export default function AuthPage() {
   const router = useRouter()
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
-  const [isDark, setIsDark] = useState(false)
-  const [isMounted, setIsMounted] = useState(false)
 
   // Sign In state (clean, no demo credentials)
   const [signInEmail, setSignInEmail] = useState('')
@@ -86,20 +60,6 @@ export default function AuthPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   useEffect(() => {
-    setIsMounted(true)
-    const savedTheme = typeof window !== 'undefined' ? localStorage.getItem('kmm_training_theme') : null
-    const htmlHasDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
-    const darkActive = savedTheme ? savedTheme === 'dark' : htmlHasDark
-    setIsDark(darkActive)
-
-    if (typeof document !== 'undefined') {
-      if (darkActive) {
-        document.documentElement.classList.add('dark')
-      } else {
-        document.documentElement.classList.remove('dark')
-      }
-    }
-
     // Pre-seed Portal Admin in client storage if not already present
     try {
       const storedUsersRaw = localStorage.getItem('kmm_registered_training_users')
@@ -118,7 +78,8 @@ export default function AuthPage() {
           role: 'portal_admin',
           roleLabel: 'Portal Admin',
           initials: 'PA',
-          avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+          avatar:
+            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
           password_hash: '$2b$10$98fpe23jR5.ghvcK9E.frekjP0sIn0XsRfb1HEg3/MFmR6P6wpuom',
           isAdmin: true,
           isPortalAdmin: true,
@@ -130,19 +91,6 @@ export default function AuthPage() {
       console.warn('Could not pre-seed portal admin in local cache:', seedErr)
     }
   }, [])
-
-  const toggleTheme = () => {
-    const nextDark = !isDark
-    setIsDark(nextDark)
-    localStorage.setItem('kmm_training_theme', nextDark ? 'dark' : 'light')
-    if (typeof document !== 'undefined') {
-      if (nextDark) {
-        document.documentElement.classList.add('dark')
-      } else {
-        document.documentElement.classList.remove('dark')
-      }
-    }
-  }
 
   // Handle Sign In submission
   const handleSignIn = async (e: React.FormEvent) => {
@@ -165,7 +113,6 @@ export default function AuthPage() {
     setIsLoading(true)
 
     try {
-      // 1. Locate locally cached user if any to supply password_hash for secure bcrypt verification
       let matchedUser: TrainingUser | undefined
       try {
         const storedUsersRaw = localStorage.getItem('kmm_registered_training_users')
@@ -177,7 +124,6 @@ export default function AuthPage() {
         console.warn('Could not read registered users store:', readErr)
       }
 
-      // 2. Call backend authentication route
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -196,13 +142,13 @@ export default function AuthPage() {
 
       const isUserPortalAdmin = Boolean(
         data.user?.isPortalAdmin ||
-        data.user?.role === 'portal_admin' ||
-        data.user?.role === 'portal admn' ||
-        data.user?.roleLabel?.toLowerCase().includes('portal admin') ||
-        data.user?.roleLabel?.toLowerCase().includes('portal admn') ||
-        matchedUser?.isPortalAdmin ||
-        email === 'portaladmin@kiddiesmedia.org' ||
-        email === 'admin@kmmtraining.org'
+          data.user?.role === 'portal_admin' ||
+          data.user?.role === 'portal admn' ||
+          data.user?.roleLabel?.toLowerCase().includes('portal admin') ||
+          data.user?.roleLabel?.toLowerCase().includes('portal admn') ||
+          matchedUser?.isPortalAdmin ||
+          email === 'portaladmin@kiddiesmedia.org' ||
+          email === 'admin@kmmtraining.org'
       )
 
       const authenticatedUser: TrainingUser = {
@@ -210,15 +156,31 @@ export default function AuthPage() {
         name: data.user?.name || matchedUser?.name || email.split('@')[0],
         email: data.user?.email || email,
         agency: data.user?.agency || matchedUser?.agency || 'Lovetoons Content Operations',
-        role: isUserPortalAdmin ? 'portal_admin' : (data.user?.roleLabel || data.user?.role || matchedUser?.role || 'Child Safeguarding Officer'),
-        roleLabel: isUserPortalAdmin ? 'Portal Admin' : (data.user?.roleLabel || data.user?.role || matchedUser?.role || 'Child Safeguarding Officer'),
-        initials: data.user?.initials || matchedUser?.initials || (isUserPortalAdmin ? 'PA' : 'KM'),
-        isAdmin: isUserPortalAdmin || data.user?.role === 'admin' || (data.user?.roleLabel?.toLowerCase().includes('admin')) || matchedUser?.isAdmin || false,
+        role: isUserPortalAdmin
+          ? 'portal_admin'
+          : data.user?.roleLabel ||
+            data.user?.role ||
+            matchedUser?.role ||
+            'Child Safeguarding Officer',
+        roleLabel: isUserPortalAdmin
+          ? 'Portal Admin'
+          : data.user?.roleLabel ||
+            data.user?.role ||
+            matchedUser?.role ||
+            'Child Safeguarding Officer',
+        initials:
+          data.user?.initials || matchedUser?.initials || (isUserPortalAdmin ? 'PA' : 'KM'),
+        isAdmin:
+          isUserPortalAdmin ||
+          data.user?.role === 'admin' ||
+          data.user?.roleLabel?.toLowerCase().includes('admin') ||
+          matchedUser?.isAdmin ||
+          false,
         isPortalAdmin: isUserPortalAdmin,
-        registeredAt: data.user?.created_at || matchedUser?.registeredAt || new Date().toISOString(),
+        registeredAt:
+          data.user?.created_at || matchedUser?.registeredAt || new Date().toISOString(),
       }
 
-      // Save active training session
       if (typeof window !== 'undefined') {
         localStorage.setItem('kmm_training_user', JSON.stringify(authenticatedUser))
         localStorage.setItem('kmm_auth_officer', authenticatedUser.name)
@@ -249,9 +211,15 @@ export default function AuthPage() {
     const agency = signUpAgency.trim()
     const role = signUpRole.trim()
     const password = signUpPassword
-    const isPortalAdmin = role === 'Portal Admin' || role === 'portal_admin' || email.includes('portaladmin')
-    const isAdmin = isPortalAdmin || role.toLowerCase().includes('admin') || email.includes('admin')
-    const finalRoleKey = isPortalAdmin ? 'portal_admin' : (role.toLowerCase().includes('admin') ? 'agency_admin' : 'reviewer')
+    const isPortalAdmin =
+      role === 'Portal Admin' || role === 'portal_admin' || email.includes('portaladmin')
+    const isAdmin =
+      isPortalAdmin || role.toLowerCase().includes('admin') || email.includes('admin')
+    const finalRoleKey = isPortalAdmin
+      ? 'portal_admin'
+      : role.toLowerCase().includes('admin')
+        ? 'agency_admin'
+        : 'reviewer'
 
     if (!name) {
       setErrorMessage('Please provide your full name or title.')
@@ -277,7 +245,6 @@ export default function AuthPage() {
     setIsLoading(true)
 
     try {
-      // 1. Call backend registration API (hashes password with bcrypt)
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -290,14 +257,14 @@ export default function AuthPage() {
         throw new Error(data?.error || 'Registration failed.')
       }
 
-      // 2. Generate new TrainingUser profile
-      const initials = name
-        .split(' ')
-        .filter(Boolean)
-        .map((w) => w[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase() || 'KM'
+      const initials =
+        name
+          .split(' ')
+          .filter(Boolean)
+          .map((w) => w[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase() || 'KM'
 
       const newUser: TrainingUser = {
         id: data.user?.id || `TP-${Date.now().toString().slice(-6)}`,
@@ -314,7 +281,6 @@ export default function AuthPage() {
         registeredAt: new Date().toISOString(),
       }
 
-      // 3. Persist in registered users list with secure password_hash
       try {
         const storedUsersRaw = localStorage.getItem('kmm_registered_training_users')
         const storedUsers: TrainingUser[] = storedUsersRaw ? JSON.parse(storedUsersRaw) : []
@@ -325,7 +291,6 @@ export default function AuthPage() {
         console.warn('Storage write error:', storeErr)
       }
 
-      // 4. Set active authenticated training session
       if (typeof window !== 'undefined') {
         localStorage.setItem('kmm_training_user', JSON.stringify(newUser))
         localStorage.setItem('kmm_auth_officer', newUser.name)
@@ -342,322 +307,342 @@ export default function AuthPage() {
   }
 
   return (
-    <div
-      className="min-h-screen flex flex-col items-center justify-between p-4 sm:p-6 lg:p-8 relative overflow-hidden transition-colors duration-300 bg-[#F0FAFD] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100"
-      style={{
-        fontFamily: 'Figtree, -apple-system, sans-serif',
-      }}
-    >
-      {/* Background ambient radial glows */}
-      <div
-        className="fixed -top-40 left-1/10 w-[550px] h-[550px] rounded-full blur-[140px] pointer-events-none opacity-20 bg-sky-500/30 dark:bg-amber-500/20 transition-colors"
-      />
-      <div
-        className="fixed -bottom-40 right-1/10 w-[550px] h-[550px] rounded-full blur-[140px] pointer-events-none opacity-20 bg-amber-500/30 dark:bg-sky-500/20 transition-colors"
-      />
-
-      {/* Top Header Navigation */}
-      <header className="relative z-20 w-full max-w-4xl mx-auto px-2 py-3 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2.5 font-bold text-base sm:text-lg group">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#F59E0B] to-[#F97316] text-[#0F172A] flex items-center justify-center text-sm font-black shadow-md group-hover:scale-105 transition-transform">
-            ▶
-          </div>
-          <span className="font-extrabold tracking-tight text-slate-900 dark:text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
-            KMM Training Portal
-          </span>
-        </Link>
-
-        <div className="flex items-center gap-2 sm:gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
-          >
-            <ArrowLeft className="size-3.5" />
-            <span>Back to KMM Home</span>
-          </Link>
-
-          <button
-            onClick={toggleTheme}
-            aria-label="Toggle dark/light theme"
-            className="px-3 py-1.5 rounded-full flex items-center gap-1.5 border text-xs font-semibold transition-all cursor-pointer bg-white dark:bg-slate-900/80 border-slate-200 dark:border-white/10 text-slate-700 dark:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 shadow-2xs"
-          >
-            {isDark ? (
-              <>
-                <Sun className="size-3.5 text-amber-400" />
-                <span className="hidden xs:inline">Light Theme</span>
-              </>
-            ) : (
-              <>
-                <Moon className="size-3.5 text-slate-600 dark:text-slate-300" />
-                <span className="hidden xs:inline">Dark Theme</span>
-              </>
-            )}
-          </button>
-        </div>
-      </header>
-
-      {/* Main Authentication Card */}
-      <main
-        className="w-full max-w-lg my-auto p-6 sm:p-9 rounded-3xl relative z-10 border shadow-2xl backdrop-blur-xl transition-all animate-in fade-in zoom-in-95 duration-200 bg-white/95 dark:bg-[#131826]/95 border-slate-200/90 dark:border-white/10 shadow-[0_20px_50px_-12px_rgba(2,132,199,0.12)] dark:shadow-black/60 text-slate-900 dark:text-slate-100"
-      >
-        {/* Badge & Title */}
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3 bg-amber-500/15 border border-amber-500/30 text-amber-500">
-            Content Safeguarding & Accreditation
-          </div>
-
-          <h1
-            className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2 text-slate-900 dark:text-white"
-            style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}
-          >
-            {mode === 'signin' ? 'Sign In' : 'Registration'}
-          </h1>
-
-          <p className="text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-            {mode === 'signin'
-              ? 'Sign in to access training modules, compliance tools, and legal templates.'
-              : 'Create an account to track your training progress and certificates.'}
-          </p>
-        </div>
-
-        {/* Tab Switcher: Sign In vs Sign Up */}
-        <div className="flex rounded-xl p-1 mb-6 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-white/10">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('signin')
-              setErrorMessage(null)
-              setSuccessMessage(null)
-            }}
-            className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${mode === 'signin'
-              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-              : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('signup')
-              setErrorMessage(null)
-              setSuccessMessage(null)
-            }}
-            className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${mode === 'signup'
-              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-              : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-          >
-            Create Account
-          </button>
-        </div>
-
-        {/* Feedback Alerts */}
-        {errorMessage && (
-          <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-700 dark:text-rose-300 animate-in fade-in">
-            <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-
-        {successMessage && (
-          <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/40 p-3 text-xs text-emerald-700 dark:text-emerald-300 animate-in fade-in">
-            <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <span>{successMessage}</span>
-          </div>
-        )}
-
-        {/* MODE 1: SIGN IN FORM */}
-        {mode === 'signin' ? (
-          <form onSubmit={handleSignIn} className="space-y-4 text-left">
-            <div>
-              <label className="block text-xs font-bold mb-1.5 text-slate-700 dark:text-slate-300">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 dark:text-slate-500" />
-                <input
-                  type="email"
-                  value={signInEmail}
-                  onChange={(e) => setSignInEmail(e.target.value)}
-                  placeholder="officer@lovetoons.tv"
-                  autoComplete="username"
-                  required
-                  className="w-full h-11 pl-10 pr-3 rounded-xl border font-medium text-xs transition-all outline-hidden bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 dark:focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 dark:focus:ring-amber-400/20"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold mb-1.5 text-slate-700 dark:text-slate-300">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 dark:text-slate-500" />
-                <input
-                  type={showSignInPassword ? 'text' : 'password'}
-                  value={signInPassword}
-                  onChange={(e) => setSignInPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  autoComplete="current-password"
-                  required
-                  className="w-full h-11 pl-10 pr-10 rounded-xl border font-medium text-xs transition-all outline-hidden bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 dark:focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 dark:focus:ring-amber-400/20"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowSignInPassword((prev) => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
-                >
-                  {showSignInPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full h-12 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-98 cursor-pointer bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 hover:brightness-110 disabled:opacity-70 mt-2"
-              style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}
-            >
-              {isLoading ? (
-                <div className="size-5 rounded-full border-2 border-slate-950 border-t-transparent animate-spin" />
-              ) : (
-                <>
-                  <span>Sign In</span>
-                  <ArrowRight className="size-4" />
-                </>
-              )}
-            </button>
-          </form>
+    <KmmPageShell
+      badgeTag="Academy"
+      badge="Content Safeguarding & Accreditation"
+      title={
+        mode === 'signin' ? (
+          <>
+            Training Portal <span>Sign In</span>
+          </>
         ) : (
-          /* MODE 2: SIGN UP FORM */
-          <form onSubmit={handleSignUp} className="space-y-3.5 text-left">
+          <>
+            Officer <span>Registration</span>
+          </>
+        )
+      }
+      subtitle={
+        mode === 'signin'
+          ? 'Sign in to access training modules, interactive compliance tools, and official templates.'
+          : 'Create an account to access the KMM Training Portal and track your learning progress.'
+      }
+      activeNav="auth"
+    >
+      <div className="sub-grid auth-grid">
+        {/* Left Navy Context Card */}
+        <aside className="kmm-card-dark space-y-6">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0">
+              <Image
+                src="/kmm-logo.png"
+                alt="Kiddies Media Ministry"
+                width={40}
+                height={40}
+                style={{ width: 'auto', height: 'auto', maxWidth: '100%', maxHeight: '100%' }}
+              />
+            </div>
             <div>
-              <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">
-                Full Name / Officer Title
-              </label>
-              <div className="relative">
-                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 dark:text-slate-500" />
-                <input
-                  type="text"
-                  value={signUpName}
-                  onChange={(e) => setSignUpName(e.target.value)}
-                  placeholder="e.g. Pastor Sarah Williams"
-                  required
-                  className="w-full h-10 pl-10 pr-3 rounded-xl border font-medium text-xs transition-all outline-hidden bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 dark:focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 dark:focus:ring-amber-400/20"
-                />
+              <div
+                className="text-lg font-bold text-white leading-tight"
+                style={{ fontFamily: 'var(--display)' }}
+              >
+                KMM Training Portal
+              </div>
+              <div className="text-xs font-semibold text-[#8fd8ff] uppercase tracking-wider">
+                Institutional Academy
               </div>
             </div>
+          </div>
 
-            <div>
-              <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">
-                Official Email Address
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 dark:text-slate-500" />
-                <input
-                  type="email"
-                  value={signUpEmail}
-                  onChange={(e) => setSignUpEmail(e.target.value)}
-                  placeholder="name@lovetoons.tv or ministry.org"
-                  required
-                  className="w-full h-10 pl-10 pr-3 rounded-xl border font-medium text-xs transition-all outline-hidden bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 dark:focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 dark:focus:ring-amber-400/20"
-                />
+          <p className="text-sm text-[#c7d5f7] leading-relaxed">
+            Equips ministry departments, animation studios, and creative teams with the curriculum,
+            utilities, and release deeds required for children&apos;s media stewardship.
+          </p>
+
+          <div className="space-y-3.5 pt-2">
+            <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
+              <div className="w-9 h-9 rounded-xl bg-[#ffc21a] text-[#0a1530] flex items-center justify-center shrink-0">
+                <BookOpen className="size-4" />
               </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">
-                  Ministry / Department
-                </label>
-                <div className="relative">
-                  <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400 dark:text-slate-500 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={signUpAgency}
-                    onChange={(e) => setSignUpAgency(e.target.value)}
-                    placeholder="e.g. Children's Ministry, Lovetoons"
-                    required
-                    className="w-full h-10 pl-9 pr-3 rounded-xl border font-medium text-xs transition-all outline-hidden bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 dark:focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 dark:focus:ring-amber-400/20"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">
-                  Officer Designation
-                </label>
-                <div className="relative">
-                  <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400 dark:text-slate-500 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={signUpRole}
-                    onChange={(e) => setSignUpRole(e.target.value)}
-                    placeholder="e.g. Child Safeguarding Officer"
-                    required
-                    className="w-full h-10 pl-9 pr-3 rounded-xl border font-medium text-xs transition-all outline-hidden bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 dark:focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 dark:focus:ring-amber-400/20"
-                  />
+                <div className="text-sm font-bold text-white">8 Core Masterclasses</div>
+                <div className="text-xs text-[#b9c8ee]">
+                  Child safeguarding, broadcast standards, scriptural fidelity, and IP clearance.
                 </div>
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-300">
-                Create Password (min. 6 characters)
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 dark:text-slate-500" />
-                <input
-                  type={showSignUpPassword ? 'text' : 'password'}
-                  value={signUpPassword}
-                  onChange={(e) => setSignUpPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  required
-                  className="w-full h-10 pl-10 pr-10 rounded-xl border font-medium text-xs transition-all outline-hidden bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-amber-500 dark:focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 dark:focus:ring-amber-400/20"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowSignUpPassword((prev) => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
-                >
-                  {showSignUpPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
+            <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
+              <div className="w-9 h-9 rounded-xl bg-[#0a84d6] text-white flex items-center justify-center shrink-0">
+                <ShieldCheck className="size-4" />
+              </div>
+              <div>
+                <div className="text-sm font-bold text-white">Practical Audit Tools</div>
+                <div className="text-xs text-[#b9c8ee]">
+                  Safeguarding audit checklist, age-rating calculator, and IP clearance verifier.
+                </div>
               </div>
             </div>
 
+            <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
+              <div className="w-9 h-9 rounded-xl bg-[#ff4f7b] text-white flex items-center justify-center shrink-0">
+                <FileCheck2 className="size-4" />
+              </div>
+              <div>
+                <div className="text-sm font-bold text-white">Supporting Documents</div>
+                <div className="text-xs text-[#b9c8ee]">
+                  Gazetted charters, minor release deeds, and COPPA broadcast guidelines.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs text-[#b9c8ee]">
+            <span>Need the IP Registry instead?</span>
+            <Link href="/signin" className="text-[#ffc21a] font-bold hover:underline">
+              IP Portal Sign In →
+            </Link>
+          </div>
+        </aside>
+
+        {/* Right Form Card */}
+        <section className="kmm-card">
+          <div className="kmm-seg" role="tablist" aria-label="Authentication mode">
             <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full h-12 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-98 cursor-pointer bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 hover:brightness-110 disabled:opacity-70 mt-2"
-              style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signin'}
+              className={mode === 'signin' ? 'active' : ''}
+              onClick={() => {
+                setMode('signin')
+                setErrorMessage(null)
+                setSuccessMessage(null)
+              }}
             >
-              {isLoading ? (
-                <div className="size-5 rounded-full border-2 border-slate-950 border-t-transparent animate-spin" />
-              ) : (
-                <>
-                  <span>Create Account</span>
-                </>
-              )}
+              Sign In
             </button>
-          </form>
-        )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signup'}
+              className={mode === 'signup' ? 'active' : ''}
+              onClick={() => {
+                setMode('signup')
+                setErrorMessage(null)
+                setSuccessMessage(null)
+              }}
+            >
+              Create Account
+            </button>
+          </div>
 
-        {/* Footer Navigation Links */}
-        <div className="mt-6 pt-5 border-t border-slate-200/60 dark:border-white/10 flex flex-col gap-2 text-center">
-          <div className="flex items-center justify-center text-xs font-semibold text-slate-500 dark:text-slate-400 pt-1">
-            <Link href="/" className="hover:text-amber-500 transition-colors inline-flex items-center gap-1.5">
+          {errorMessage && (
+            <div className="mb-5 flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-medium text-rose-700">
+              <AlertCircle className="size-4 shrink-0 text-rose-600" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          {successMessage && (
+            <div className="mb-5 flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-700">
+              <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
+              <span>{successMessage}</span>
+            </div>
+          )}
+
+          {mode === 'signin' ? (
+            <form onSubmit={handleSignIn} className="space-y-4">
+              <div>
+                <label className="kmm-label" htmlFor="auth-signin-email">
+                  Email Address
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 pointer-events-none" />
+                  <input
+                    id="auth-signin-email"
+                    type="email"
+                    value={signInEmail}
+                    onChange={(e) => setSignInEmail(e.target.value)}
+                    placeholder="officer@lovetoons.tv"
+                    autoComplete="username"
+                    required
+                    className="kmm-input kmm-input-icon"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="kmm-label" htmlFor="auth-signin-password">
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 pointer-events-none" />
+                  <input
+                    id="auth-signin-password"
+                    type={showSignInPassword ? 'text' : 'password'}
+                    value={signInPassword}
+                    onChange={(e) => setSignInPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    autoComplete="current-password"
+                    required
+                    className="kmm-input kmm-input-icon pr-11"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowSignInPassword((prev) => !prev)}
+                    aria-label={showSignInPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    {showSignInPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="btn sun w-full justify-center mt-2 disabled:opacity-70"
+              >
+                {isLoading ? (
+                  <div className="size-5 rounded-full border-2 border-[#0a1530] border-t-transparent animate-spin" />
+                ) : (
+                  <>
+                    <span>Sign In</span>
+                    <ArrowRight className="size-4" />
+                  </>
+                )}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleSignUp} className="space-y-4">
+              <div>
+                <label className="kmm-label" htmlFor="auth-signup-name">
+                  Full Name / Officer Title
+                </label>
+                <div className="relative">
+                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 pointer-events-none" />
+                  <input
+                    id="auth-signup-name"
+                    type="text"
+                    value={signUpName}
+                    onChange={(e) => setSignUpName(e.target.value)}
+                    placeholder="e.g. Pastor Sarah Williams"
+                    required
+                    className="kmm-input kmm-input-icon"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="kmm-label" htmlFor="auth-signup-email">
+                  Official Email Address
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 pointer-events-none" />
+                  <input
+                    id="auth-signup-email"
+                    type="email"
+                    value={signUpEmail}
+                    onChange={(e) => setSignUpEmail(e.target.value)}
+                    placeholder="name@lovetoons.tv or ministry.org"
+                    required
+                    className="kmm-input kmm-input-icon"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="kmm-label" htmlFor="auth-signup-agency">
+                    Ministry / Department
+                  </label>
+                  <div className="relative">
+                    <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 pointer-events-none" />
+                    <input
+                      id="auth-signup-agency"
+                      type="text"
+                      value={signUpAgency}
+                      onChange={(e) => setSignUpAgency(e.target.value)}
+                      placeholder="e.g. Children's Ministry"
+                      required
+                      className="kmm-input kmm-input-icon"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="kmm-label" htmlFor="auth-signup-role">
+                    Officer Designation
+                  </label>
+                  <div className="relative">
+                    <Briefcase className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 pointer-events-none" />
+                    <input
+                      id="auth-signup-role"
+                      type="text"
+                      value={signUpRole}
+                      onChange={(e) => setSignUpRole(e.target.value)}
+                      placeholder="e.g. Safeguarding Officer"
+                      required
+                      className="kmm-input kmm-input-icon"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="kmm-label" htmlFor="auth-signup-password">
+                  Create Password (min. 6 characters)
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 pointer-events-none" />
+                  <input
+                    id="auth-signup-password"
+                    type={showSignUpPassword ? 'text' : 'password'}
+                    value={signUpPassword}
+                    onChange={(e) => setSignUpPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    required
+                    className="kmm-input kmm-input-icon pr-11"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowSignUpPassword((prev) => !prev)}
+                    aria-label={showSignUpPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    {showSignUpPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="btn sun w-full justify-center mt-2 disabled:opacity-70"
+              >
+                {isLoading ? (
+                  <div className="size-5 rounded-full border-2 border-[#0a1530] border-t-transparent animate-spin" />
+                ) : (
+                  <>
+                    <span>Create Account</span>
+                    <ArrowRight className="size-4" />
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+
+          <div className="mt-6 pt-5 border-t border-slate-200/80 flex items-center justify-between text-xs font-semibold text-slate-500">
+            <Link href="/" className="inline-flex items-center gap-1.5 hover:text-[#0a84d6]">
               <ArrowLeft className="size-3.5" />
               <span>Back to KMM Home</span>
             </Link>
+            <Link href="/onboarding" className="hover:text-[#0a84d6]">
+              Ministry Onboarding →
+            </Link>
           </div>
-        </div>
-      </main>
-
-      {/* Bottom Legal Notice */}
-      <footer className="relative z-20 text-center py-2 text-[11px] text-slate-500 dark:text-slate-500">
-        Loveworld Nation &bull; Kiddies Media Ministry Statutory Training &amp; Child Safeguarding Directorate
-      </footer>
-    </div>
+        </section>
+      </div>
+    </KmmPageShell>
   )
 }

@@ -2,16 +2,11 @@
 
 import { Suspense } from 'react'
 import { MainApp } from '@/app/page'
+import { PortalLoader } from '@/components/PortalLoader'
 
 export default function IpPortalRoute() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[#f4faff] dark:bg-[#0b0f17] flex items-center justify-center font-bold text-slate-500">
-          Loading Kiddies Media Ministry IP Portal...
-        </div>
-      }
-    >
+    <Suspense fallback={<PortalLoader label="Loading IP Portal..." />}>
       <MainApp initialTab="Dashboard" />
     </Suspense>
   )

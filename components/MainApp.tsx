@@ -29,7 +29,7 @@ import { trackPortalEvent } from '@/components/PortalAnalyticsTracker'
 import { AssetDetailsView } from '@/components/AssetDetailsView'
 import { ConfirmActionModal } from '@/components/ConfirmActionModal'
 import { ThemeToggle } from '@/components/ThemeToggle'
-import { WelcomeSplash } from '@/components/WelcomeSplash'
+import { PortalLoader } from '@/components/PortalLoader'
 import { GovernancePillarModal } from '@/components/GovernancePillarModals'
 import { AddContributorModal } from '@/components/AddContributorModal'
 import { MinistryWaitlistManager } from '@/components/MinistryWaitlistManager'
@@ -8977,21 +8977,6 @@ function SettingsPage() {
                 <ThemeToggle variant="segmented" />
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/60 dark:bg-slate-800/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <div className="font-semibold text-slate-800 dark:text-white text-xs">Welcome Brand Animation</div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">3D Medallion Gold Coin & Logo Showcase</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={openWelcomeSplash}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/25 px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
-                >
-                  <Sparkles className="size-3.5 text-amber-500 dark:text-amber-400" />
-                  <span>Play Welcome Animation</span>
-                </button>
-              </div>
-
               <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed bg-slate-50 dark:bg-slate-800/30 p-3 rounded-lg border border-slate-200/60 dark:border-white/5">
                 Theme preference is saved persistently in your client session and synchronized automatically across all workspace tabs and modals.
               </div>
@@ -9975,24 +9960,7 @@ export function MainApp({
     unreadNotificationsCount,
     isAuthenticated,
     isInitialized,
-    isWelcomeSplashOpen,
-    openWelcomeSplash,
-    closeWelcomeSplash,
   } = useLovetoonsData()
-
-  // Welcome splash screen on initial session arrival
-  useEffect(() => {
-    if (isInitialized && isAuthenticated) {
-      try {
-        if (typeof window !== 'undefined') {
-          const dismissed = sessionStorage.getItem('kmm_welcome_dismissed')
-          if (!dismissed) {
-            openWelcomeSplash()
-          }
-        }
-      } catch {}
-    }
-  }, [isInitialized, isAuthenticated, openWelcomeSplash])
 
   // Auth Guard: Redirect unauthenticated sessions to /signin
   useEffect(() => {
@@ -10072,30 +10040,15 @@ export function MainApp({
   }
 
   if (!isInitialized) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center font-bold text-slate-500">
-        Loading Kiddies Media Ministry Platform...
-      </div>
-    )
+    return <PortalLoader label="Loading workspace..." />
   }
 
   if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center font-bold text-slate-500">
-        Redirecting to Sign In...
-      </div>
-    )
+    return <PortalLoader label="Redirecting to sign in..." />
   }
 
   return (
     <div className="min-h-screen bg-[#f5f6fa] dark:bg-[#14161f] text-slate-900 dark:text-slate-100 selection:bg-[#2f80ed] selection:text-white">
-      {/* Cinematic Welcome Splash Animation */}
-      <WelcomeSplash
-        isOpen={isWelcomeSplashOpen}
-        onClose={closeWelcomeSplash}
-        userName={currentUser?.name}
-      />
-
       {/* Sleek & Simple System Toast Notification */}
       {toastMessage && (() => {
         const isError = /fail|error|invalid|cannot|denied/i.test(toastMessage)

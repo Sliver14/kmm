@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useLovetoonsData } from '@/lib/store/DataContext'
-import { useTheme } from '@/lib/store/ThemeContext'
 import {
   Lock,
   Mail,
@@ -17,9 +17,8 @@ import {
   AlertCircle,
   LogIn,
   Building2,
-  Sun,
-  Moon,
 } from 'lucide-react'
+import { KmmPageShell } from '@/components/KmmPageShell'
 
 function SignInContent() {
   const router = useRouter()
@@ -28,7 +27,6 @@ function SignInContent() {
   const returnAsset = searchParams?.get('asset')
 
   const { isAuthenticated, isInitialized, login } = useLovetoonsData()
-  const { resolvedTheme, toggleTheme } = useTheme()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -36,18 +34,13 @@ function SignInContent() {
   const [rememberMe, setRememberMe] = useState(true)
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [isMounted, setIsMounted] = useState(false)
-
-  useEffect(() => {
-    setIsMounted(true)
-  }, [])
 
   // If already authenticated and initialized, redirect to dashboard or return target
   useEffect(() => {
     if (isInitialized && isAuthenticated) {
       const destination = returnAsset
         ? `/assets?asset=${returnAsset}`
-        : (returnTab && returnTab !== 'signin' && returnTab !== 'login')
+        : returnTab && returnTab !== 'signin' && returnTab !== 'login'
           ? `/${returnTab}`
           : '/dashboard'
       router.replace(destination)
@@ -75,7 +68,7 @@ function SignInContent() {
       if (success) {
         const destination = returnAsset
           ? `/assets?asset=${returnAsset}`
-          : (returnTab && returnTab !== 'signin' && returnTab !== 'login')
+          : returnTab && returnTab !== 'signin' && returnTab !== 'login'
             ? `/${returnTab}`
             : '/dashboard'
         router.replace(destination)
@@ -90,212 +83,189 @@ function SignInContent() {
   }
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-[#F0FAFD] dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col justify-between p-4 sm:p-6 lg:p-8 transition-colors duration-300">
-      {/* Ambient decorative glows */}
-      <div className="pointer-events-none absolute -top-40 -left-40 size-[550px] rounded-full bg-sky-400/20 dark:bg-blue-600/10 blur-[130px]" />
-      <div className="pointer-events-none absolute -bottom-40 -right-40 size-[550px] rounded-full bg-amber-400/15 dark:bg-slate-800/20 blur-[130px]" />
+    <KmmPageShell
+      badgeTag="IP Portal"
+      badge="Intellectual Asset Governance System"
+      title={
+        <>
+          IP Portal <span>Officer Sign In</span>
+        </>
+      }
+      subtitle="Sign in with your ministry credentials to register productions, verify rights, and manage governance approvals."
+      activeNav="signin"
+    >
+      <div className="sub-grid auth-grid">
+        {/* Left Navy Context Panel */}
+        <aside className="kmm-card-dark space-y-6">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0">
+              <Image
+                src="/kmm-logo.png"
+                alt="Kiddies Media Ministry"
+                width={40}
+                height={40}
+                style={{ width: 'auto', height: 'auto', maxWidth: '100%', maxHeight: '100%' }}
+              />
+            </div>
+            <div>
+              <div
+                className="text-lg font-bold text-white leading-tight"
+                style={{ fontFamily: 'var(--display)' }}
+              >
+                Kiddies Media Ministry
+              </div>
+              <div className="text-xs font-semibold text-[#ffc21a] uppercase tracking-wider">
+                Intellectual Asset Registry
+              </div>
+            </div>
+          </div>
 
-      {/* Top Header Bar */}
-      <header className="relative z-20 w-full max-w-4xl mx-auto px-1 py-2 flex items-center justify-between">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-[#0284C7] dark:hover:text-white transition-colors py-1.5 px-3 rounded-full hover:bg-slate-200/60 dark:hover:bg-white/10"
-        >
-          <ArrowLeft className="size-3.5" />
-          <span>KMM Website</span>
-        </Link>
+          <p className="text-sm text-[#c7d5f7] leading-relaxed">
+            One registry for every title, character, script, and audio-visual production across
+            Loveworld Kingdom — with ownership, consent, and AI-use declarations on record.
+          </p>
 
-        <div className="flex items-center gap-2">
-          <Link
-            href="/training-portal"
-            className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-[#0284C7] dark:hover:text-white transition-colors py-1.5 px-3 rounded-full hover:bg-slate-200/60 dark:hover:bg-white/10"
-          >
-            <span>Training Portal</span>
-          </Link>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label="Toggle visual theme"
-            className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-full text-xs font-semibold bg-white/90 dark:bg-slate-900/90 border border-slate-200/90 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-[#0284C7] dark:hover:border-white/30 shadow-2xs transition-all cursor-pointer"
-          >
-            {isMounted && resolvedTheme === 'dark' ? (
-              <>
-                <Sun className="size-3.5 text-amber-400" />
-                <span className="hidden xs:inline">Light Theme</span>
-              </>
-            ) : (
-              <>
-                <Moon className="size-3.5 text-slate-600" />
-                <span className="hidden xs:inline">Dark Theme</span>
-              </>
-            )}
-          </button>
-        </div>
-      </header>
-
-      {/* Main Authentication Card */}
-      <div className="relative z-10 w-full max-w-4xl mx-auto my-auto grid lg:grid-cols-12 rounded-3xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-slate-900/90 backdrop-blur-2xl shadow-[0_20px_50px_-12px_rgba(2,132,199,0.12),0_10px_30px_-10px_rgba(15,23,42,0.08)] dark:shadow-2xl overflow-hidden transition-all duration-300">
-        {/* Left Brand Panel */}
-        <div className="lg:col-span-5 relative flex flex-col justify-between p-8 sm:p-10 bg-gradient-to-br from-[#EBF6FB] via-[#F3F9FC] to-[#E2F3F9] dark:from-[#0c182f] dark:via-[#102242] dark:to-[#0c1931] border-b lg:border-b-0 lg:border-r border-slate-200/90 dark:border-slate-800 text-slate-900 dark:text-white transition-colors duration-300">
-          <div>
+          <div className="space-y-3 text-sm text-[#e4ecff] font-medium pt-1">
             <div className="flex items-center gap-3">
-              <div className="relative group size-11 shrink-0 rounded-full overflow-hidden p-0.5 bg-gradient-to-tr from-amber-400 via-yellow-500 to-amber-600 shadow-md shadow-amber-500/20">
-                <video
-                  src="/kmm-welcome-animation.mp4"
-                  autoPlay
-                  muted
-                  playsInline
-                  loop
-                  className="size-full object-cover rounded-full"
+              <CheckCircle2 className="size-4 text-[#19c37d] shrink-0" />
+              <span>125+ Registered Ministry Assets</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="size-4 text-[#19c37d] shrink-0" />
+              <span>Worldwide Rights &amp; Clearance Governance</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <Building2 className="size-4 text-[#8fd8ff] shrink-0" />
+              <span>Multi-Agency Operational Oversight</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <ShieldCheck className="size-4 text-[#ffc21a] shrink-0" />
+              <span>Child Safeguarding &amp; Audit Trail</span>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs text-[#b9c8ee]">
+            <span>New ministry or production unit?</span>
+            <Link href="/onboarding" className="text-[#ffc21a] font-bold hover:underline">
+              Begin Onboarding →
+            </Link>
+          </div>
+        </aside>
+
+        {/* Right Form Card */}
+        <section className="kmm-card">
+          <div className="flex items-center justify-between gap-4 mb-6">
+            <div>
+              <h2
+                className="text-2xl font-bold text-[#0a1530] tracking-tight"
+                style={{ fontFamily: 'var(--display)' }}
+              >
+                Sign In
+              </h2>
+              <p className="mt-1 text-sm text-[#55648a]">
+                Enter your officer credentials to access the IP Portal.
+              </p>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-[#d6f0ff] text-[#005ea8] flex items-center justify-center shrink-0">
+              <LogIn className="size-5" />
+            </div>
+          </div>
+
+          {errorMessage && (
+            <div className="mb-5 flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-medium text-rose-700">
+              <AlertCircle className="size-4 shrink-0 text-rose-600" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="kmm-label" htmlFor="signin-email">
+                Email Address
+              </label>
+              <div className="relative">
+                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 pointer-events-none" />
+                <input
+                  id="signin-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  placeholder="name@kiddiesmedia.org"
+                  className="kmm-input kmm-input-icon"
                 />
               </div>
-              <div>
-                <div className="text-lg font-bold text-slate-900 dark:text-white tracking-tight leading-none">
-                  Kiddies Media
-                </div>
-                <div className="text-[11px] font-bold text-[#0284C7] dark:text-slate-400 uppercase tracking-wider mt-0.5">
-                  Ministries
-                </div>
+            </div>
+
+            <div>
+              <label className="kmm-label" htmlFor="signin-password">
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 pointer-events-none" />
+                <input
+                  id="signin-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  placeholder="••••••••••••"
+                  className="kmm-input kmm-input-icon pr-11"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
               </div>
             </div>
 
-            <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/90 dark:bg-slate-800 px-3 py-1 text-[11px] font-semibold text-[#0284C7] dark:text-slate-300 border border-sky-200/80 dark:border-slate-700/60 shadow-2xs">
-              <ShieldCheck className="size-3.5 text-[#0284C7] dark:text-blue-400" />
-              <span>Asset &amp; Governance Platform</span>
+            <div className="flex items-center justify-between text-xs pt-1">
+              <label className="flex items-center gap-2 cursor-pointer text-[#55648a] font-medium">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="rounded border-slate-300 text-[#0a84d6] focus:ring-[#0a84d6] size-4"
+                />
+                <span>Remember this device</span>
+              </label>
+              <span className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">
+                KMM Cloud Auth
+              </span>
             </div>
 
-            <h1 className="mt-6 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
-              Intellectual Asset <br />
-              <span className="text-[#0284C7] dark:text-slate-400 font-normal">Governance System</span>
-            </h1>
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="btn night w-full justify-center mt-2 disabled:opacity-70"
+            >
+              {isLoading ? (
+                <div className="size-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+              ) : (
+                <>
+                  <span>Sign In to Portal</span>
+                  <ArrowRight className="size-4" />
+                </>
+              )}
+            </button>
+          </form>
 
-            <div className="mt-6 space-y-2.5 text-xs text-slate-700 dark:text-slate-300 font-medium">
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="size-4 text-emerald-500 shrink-0" />
-                <span>125+ Registered Ministry Assets</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="size-4 text-emerald-500 shrink-0" />
-                <span>Worldwide Rights &amp; Clearance Governance</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <Building2 className="size-4 text-[#0284C7] dark:text-blue-400 shrink-0" />
-                <span>Multi-Agency Operational Oversight</span>
-              </div>
-            </div>
+          <div className="mt-6 pt-5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-500">
+            <Link href="/" className="inline-flex items-center gap-1.5 hover:text-[#0a84d6]">
+              <ArrowLeft className="size-3.5" />
+              <span>KMM Website</span>
+            </Link>
+            <Link href="/auth" className="hover:text-[#0a84d6]">
+              Training Portal Sign In →
+            </Link>
           </div>
-
-        </div>
-
-        {/* Right Form Panel */}
-        <div className="lg:col-span-7 p-6 sm:p-10 bg-white dark:bg-[#14161f] flex flex-col justify-between transition-colors duration-300">
-          <div>
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Sign In</h2>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Enter your credentials to access the platform.
-                </p>
-              </div>
-              <div className="grid size-10 place-items-center rounded-xl bg-sky-50 dark:bg-white/5 text-[#0284C7] dark:text-slate-300 border border-sky-100 dark:border-white/10 shadow-2xs">
-                <LogIn className="size-5" />
-              </div>
-            </div>
-
-            {/* Error Message */}
-            {errorMessage && (
-              <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-700 dark:text-rose-300 animate-in fade-in">
-                <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                <span>{errorMessage}</span>
-              </div>
-            )}
-
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Email Address
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    placeholder="name@kiddiesmedia.org"
-                    className="h-11 w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#1c202c] pl-10 pr-3 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:border-[#0284C7] focus:bg-white dark:focus:bg-[#1c202c] focus:ring-2 focus:ring-[#0284C7]/20 transition shadow-2xs"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    placeholder="••••••••••••"
-                    className="h-11 w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#1c202c] pl-10 pr-10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:border-[#0284C7] focus:bg-white dark:focus:bg-[#1c202c] focus:ring-2 focus:ring-[#0284C7]/20 transition shadow-2xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-xs pt-1">
-                <label className="flex items-center gap-2 cursor-pointer text-slate-600 dark:text-slate-400">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="rounded border-slate-300 dark:border-white/20 text-[#0284C7] focus:ring-[#0284C7] size-3.5"
-                  />
-                  <span>Remember this device</span>
-                </label>
-                <span className="text-[11px] text-slate-400 font-medium">KMM Cloud Auth</span>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#0284C7] hover:bg-[#0274ae] active:bg-[#0369a1] py-3 px-4 text-xs font-bold text-white shadow-md shadow-sky-500/25 active:scale-98 transition disabled:opacity-70 cursor-pointer mt-2"
-              >
-                {isLoading ? (
-                  <div className="size-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                ) : (
-                  <>
-                    <span>Sign In to Portal</span>
-                    <ArrowRight className="size-4" />
-                  </>
-                )}
-              </button>
-            </form>
-          </div>
-
-          <div className="mt-6 pt-4 border-t border-slate-100 dark:border-white/10 text-[11px] text-slate-400 flex items-center justify-between">
-            <span>Kiddies Media Ministry</span>
-            <span>Intellectual Asset Portal</span>
-          </div>
-        </div>
+        </section>
       </div>
-
-      {/* Subtle bottom footer spacer */}
-      <div className="relative z-20 text-center py-2 text-[11px] text-slate-400">
-        Loveworld Nation &bull; Kiddies Media Ministry Intellectual Asset Management System
-      </div>
-    </div>
+    </KmmPageShell>
   )
 }
 
@@ -303,7 +273,7 @@ export default function SignInPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#F0FAFD] dark:bg-slate-950 flex items-center justify-center font-bold text-slate-600 dark:text-slate-400 text-sm">
+        <div className="min-h-screen bg-[#0a1530] flex items-center justify-center font-bold text-white text-sm">
           Loading Sign In...
         </div>
       }
