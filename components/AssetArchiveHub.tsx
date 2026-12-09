@@ -139,6 +139,22 @@ export function AssetArchiveHub({ asset, showToast }: AssetArchiveHubProps) {
       versionHistory: [newVer, ...versionHistory],
     })
 
+    fetch(`/api/assets/${asset.id}/files`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: newItem.id,
+        name: newItem.name,
+        fileType: newItem.type,
+        format: newItem.format,
+        size: newItem.size,
+        fileStage: newItem.fileStage,
+        version: newItem.version,
+        checksum: newItem.checksum,
+        uploadedBy: currentUser?.name || 'Portal Officer',
+      }),
+    }).catch(console.error)
+
     setIsAddFileOpen(false)
     setNewFileName('')
     setNewFileDesc('')

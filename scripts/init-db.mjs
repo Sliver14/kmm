@@ -121,6 +121,8 @@ async function main() {
       download_url TEXT,
       is_master BOOLEAN DEFAULT false,
       version TEXT DEFAULT 'v1.0',
+      file_stage TEXT DEFAULT 'Approved Master',
+      uploaded_by TEXT,
       status TEXT DEFAULT 'pending_upload', -- 'active', 'archived', 'pending_upload'
       created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
       updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
@@ -236,12 +238,31 @@ async function main() {
       time TEXT,
       user_name TEXT,
       agency TEXT,
+      unit TEXT,
       type TEXT,
       color TEXT,
       icon TEXT,
+      icon_type TEXT DEFAULT 'file',
+      timestamp BIGINT,
+      asset_id TEXT,
+      asset_name TEXT,
+      action_type TEXT,
+      details TEXT,
       created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
     );
   `
+
+  // Non-destructive column migrations for existing deployments
+  await sql`ALTER TABLE asset_files ADD COLUMN IF NOT EXISTS file_stage TEXT DEFAULT 'Approved Master'`
+  await sql`ALTER TABLE asset_files ADD COLUMN IF NOT EXISTS uploaded_by TEXT`
+  await sql`ALTER TABLE activities ADD COLUMN IF NOT EXISTS unit TEXT`
+  await sql`ALTER TABLE activities ADD COLUMN IF NOT EXISTS icon_type TEXT DEFAULT 'file'`
+  await sql`ALTER TABLE activities ADD COLUMN IF NOT EXISTS timestamp BIGINT`
+  await sql`ALTER TABLE activities ADD COLUMN IF NOT EXISTS asset_id TEXT`
+  await sql`ALTER TABLE activities ADD COLUMN IF NOT EXISTS asset_name TEXT`
+  await sql`ALTER TABLE activities ADD COLUMN IF NOT EXISTS action_type TEXT`
+  await sql`ALTER TABLE activities ADD COLUMN IF NOT EXISTS details TEXT`
+  await sql`ALTER TABLE approvals ADD COLUMN IF NOT EXISTS required_offices JSONB DEFAULT '[]'::jsonb`
 
   console.log('✅ Tables created successfully.')
 

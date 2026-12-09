@@ -9,12 +9,16 @@ export async function GET(
     const { id } = await params
     const rows = await sql`
       SELECT 
-        id, name, ministry_id as "ministryId", agency, category, subcategory, 
+        id, name, ministry_id as "ministryId", type, agency, unit, category,
+        category_group as "categoryGroup", subcategory,
+        creator_name as "creatorName", creator_role as "creatorRole",
+        creator_skill as "creatorSkill", contributors,
         status, COALESCE(production_status, 'In Production') as "productionStatus",
         COALESCE(review_status, status, 'Pending') as "reviewStatus",
-        registration_date as "registrationDate", version, tags, 
-        description, thumb_type as "thumbType", poster_url as "posterUrl",
-        media_type as "mediaType", created_at as "createdAt", updated_at as "updatedAt"
+        created_date as "createdDate", created_time as "createdTime",
+        tags, description, thumb_type as "thumbType", poster_url as "posterUrl",
+        rights_holder as "rightsHolder", attributes,
+        archive_status as "archiveStatus", created_at as "createdAt", updated_at as "updatedAt"
       FROM assets
       WHERE id = ${id}
       LIMIT 1
@@ -25,11 +29,38 @@ export async function GET(
     }
 
     const asset = rows[0]
+    const attrs =
+      typeof asset.attributes === 'object' && asset.attributes !== null
+        ? asset.attributes
+        : typeof asset.attributes === 'string'
+          ? JSON.parse(asset.attributes)
+          : {}
     return NextResponse.json({
       success: true,
       asset: {
         ...asset,
         tags: Array.isArray(asset.tags) ? asset.tags : typeof asset.tags === 'string' ? JSON.parse(asset.tags) : [],
+        contributors: Array.isArray(asset.contributors) ? asset.contributors : typeof asset.contributors === 'string' ? JSON.parse(asset.contributors) : [],
+        attributes: attrs,
+        ...(attrs.owner !== undefined ? { owner: attrs.owner } : {}),
+        ...(attrs.ownerCertificateRef !== undefined ? { ownerCertificateRef: attrs.ownerCertificateRef } : {}),
+        ...(attrs.trademarkStatus !== undefined ? { trademarkStatus: attrs.trademarkStatus } : {}),
+        ...(attrs.distributionLicense !== undefined ? { distributionLicense: attrs.distributionLicense } : {}),
+        ...(attrs.productionLicensees !== undefined ? { productionLicensees: attrs.productionLicensees } : {}),
+        ...(attrs.territory !== undefined ? { territory: attrs.territory } : {}),
+        ...(attrs.territoryClearanceStatus !== undefined ? { territoryClearanceStatus: attrs.territoryClearanceStatus } : {}),
+        ...(attrs.contentProvenance !== undefined ? { contentProvenance: attrs.contentProvenance } : {}),
+        ...(attrs.songWriter !== undefined ? { songWriter: attrs.songWriter } : {}),
+        ...(attrs.songWriterProvenance !== undefined ? { songWriterProvenance: attrs.songWriterProvenance } : {}),
+        ...(attrs.ipPriorityTier !== undefined ? { ipPriorityTier: attrs.ipPriorityTier } : {}),
+        ...(attrs.commercialPotentialScore !== undefined ? { commercialPotentialScore: attrs.commercialPotentialScore } : {}),
+        ...(attrs.estimatedAudienceReach !== undefined ? { estimatedAudienceReach: attrs.estimatedAudienceReach } : {}),
+        ...(attrs.aiDeclaration !== undefined ? { aiDeclaration: attrs.aiDeclaration } : {}),
+        ...(attrs.sourceProvenance !== undefined ? { sourceProvenance: attrs.sourceProvenance } : {}),
+        ...(attrs.unauthorisedReuseFlag !== undefined ? { unauthorisedReuseFlag: attrs.unauthorisedReuseFlag } : {}),
+        ...(attrs.versionHistory !== undefined ? { versionHistory: attrs.versionHistory } : {}),
+        ...(attrs.archive !== undefined ? { archive: attrs.archive } : {}),
+        ...(attrs.documents !== undefined ? { documents: attrs.documents } : {}),
       },
     })
   } catch (error: any) {
@@ -60,16 +91,80 @@ export async function PUT(
       attributes,
       contributors,
       rightsHolder,
+      owner,
+      ownerCertificateRef,
+      trademarkStatus,
+      distributionLicense,
+      productionLicensees,
+      territory,
+      territoryClearanceStatus,
+      contentProvenance,
+      songWriter,
+      songWriterProvenance,
+      ipPriorityTier,
+      commercialPotentialScore,
+      estimatedAudienceReach,
+      aiDeclaration,
+      sourceProvenance,
+      unauthorisedReuseFlag,
+      versionHistory,
+      archive,
+      documents,
     } = body
 
-    const existing = await sql`SELECT id FROM assets WHERE id = ${id} LIMIT 1`
+    const existing = await sql`SELECT id, attributes FROM assets WHERE id = ${id} LIMIT 1`
     if (existing.length === 0) {
       return NextResponse.json({ error: 'Asset not found' }, { status: 404 })
     }
 
+    let currentAttrs: Record<string, any> = {}
+    try {
+      const raw = existing[0].attributes
+      currentAttrs = typeof raw === 'object' && raw !== null ? raw : typeof raw === 'string' ? JSON.parse(raw) : {}
+    } catch {
+      currentAttrs = {}
+    }
+
+    const institutionalUpdates: Record<string, any> = {}
+    const institutionalFields: Record<string, any> = {
+      owner,
+      ownerCertificateRef,
+      trademarkStatus,
+      distributionLicense,
+      productionLicensees,
+      territory,
+      territoryClearanceStatus,
+      contentProvenance,
+      songWriter,
+      songWriterProvenance,
+      ipPriorityTier,
+      commercialPotentialScore,
+      estimatedAudienceReach,
+      aiDeclaration,
+      sourceProvenance,
+      unauthorisedReuseFlag,
+      versionHistory,
+      archive,
+      documents,
+      ...(version !== undefined ? { version } : {}),
+    }
+    for (const [k, v] of Object.entries(institutionalFields)) {
+      if (v !== undefined) institutionalUpdates[k] = v
+    }
+
+    const hasAttrChanges = attributes !== undefined || Object.keys(institutionalUpdates).length > 0
+    const mergedAttributes = hasAttrChanges
+      ? {
+          ...currentAttrs,
+          ...(attributes && typeof attributes === 'object' ? attributes : {}),
+          ...institutionalUpdates,
+        }
+      : null
+
     const tagsJson = tags !== undefined ? JSON.stringify(tags) : null
-    const attributesJson = attributes !== undefined ? JSON.stringify(attributes) : null
+    const attributesJson = mergedAttributes !== null ? JSON.stringify(mergedAttributes) : null
     const contributorsJson = contributors !== undefined ? JSON.stringify(contributors) : null
+    const resolvedRightsHolder = rightsHolder ?? owner ?? null
 
     await sql`
       UPDATE assets
@@ -82,10 +177,9 @@ export async function PUT(
         unit = COALESCE(${agency ?? null}, unit),
         category = COALESCE(${category ?? null}, category),
         subcategory = COALESCE(${subcategory ?? null}, subcategory),
-        version = COALESCE(${version ?? null}, version),
         description = COALESCE(${description ?? null}, description),
         poster_url = COALESCE(${posterUrl ?? null}, poster_url),
-        rights_holder = COALESCE(${rightsHolder ?? null}, rights_holder),
+        rights_holder = COALESCE(${resolvedRightsHolder}, rights_holder),
         tags = CASE WHEN ${tagsJson} IS NOT NULL THEN ${tagsJson}::jsonb ELSE tags END,
         attributes = CASE WHEN ${attributesJson} IS NOT NULL THEN ${attributesJson}::jsonb ELSE attributes END,
         contributors = CASE WHEN ${contributorsJson} IS NOT NULL THEN ${contributorsJson}::jsonb ELSE contributors END,

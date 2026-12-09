@@ -49,12 +49,39 @@ export async function GET(req: NextRequest) {
       `
     }
 
-    const assets = rows.map((r: any) => ({
-      ...r,
-      tags: Array.isArray(r.tags) ? r.tags : (typeof r.tags === 'string' ? JSON.parse(r.tags) : []),
-      contributors: Array.isArray(r.contributors) ? r.contributors : (typeof r.contributors === 'string' ? JSON.parse(r.contributors) : []),
-      attributes: typeof r.attributes === 'object' && r.attributes !== null ? r.attributes : (typeof r.attributes === 'string' ? JSON.parse(r.attributes) : {}),
-    }))
+    const assets = rows.map((r: any) => {
+      const attrs =
+        typeof r.attributes === 'object' && r.attributes !== null
+          ? r.attributes
+          : typeof r.attributes === 'string'
+            ? JSON.parse(r.attributes)
+            : {}
+      return {
+        ...r,
+        tags: Array.isArray(r.tags) ? r.tags : typeof r.tags === 'string' ? JSON.parse(r.tags) : [],
+        contributors: Array.isArray(r.contributors) ? r.contributors : typeof r.contributors === 'string' ? JSON.parse(r.contributors) : [],
+        attributes: attrs,
+        ...(attrs.owner !== undefined ? { owner: attrs.owner } : {}),
+        ...(attrs.ownerCertificateRef !== undefined ? { ownerCertificateRef: attrs.ownerCertificateRef } : {}),
+        ...(attrs.trademarkStatus !== undefined ? { trademarkStatus: attrs.trademarkStatus } : {}),
+        ...(attrs.distributionLicense !== undefined ? { distributionLicense: attrs.distributionLicense } : {}),
+        ...(attrs.productionLicensees !== undefined ? { productionLicensees: attrs.productionLicensees } : {}),
+        ...(attrs.territory !== undefined ? { territory: attrs.territory } : {}),
+        ...(attrs.territoryClearanceStatus !== undefined ? { territoryClearanceStatus: attrs.territoryClearanceStatus } : {}),
+        ...(attrs.contentProvenance !== undefined ? { contentProvenance: attrs.contentProvenance } : {}),
+        ...(attrs.songWriter !== undefined ? { songWriter: attrs.songWriter } : {}),
+        ...(attrs.songWriterProvenance !== undefined ? { songWriterProvenance: attrs.songWriterProvenance } : {}),
+        ...(attrs.ipPriorityTier !== undefined ? { ipPriorityTier: attrs.ipPriorityTier } : {}),
+        ...(attrs.commercialPotentialScore !== undefined ? { commercialPotentialScore: attrs.commercialPotentialScore } : {}),
+        ...(attrs.estimatedAudienceReach !== undefined ? { estimatedAudienceReach: attrs.estimatedAudienceReach } : {}),
+        ...(attrs.aiDeclaration !== undefined ? { aiDeclaration: attrs.aiDeclaration } : {}),
+        ...(attrs.sourceProvenance !== undefined ? { sourceProvenance: attrs.sourceProvenance } : {}),
+        ...(attrs.unauthorisedReuseFlag !== undefined ? { unauthorisedReuseFlag: attrs.unauthorisedReuseFlag } : {}),
+        ...(attrs.versionHistory !== undefined ? { versionHistory: attrs.versionHistory } : {}),
+        ...(attrs.archive !== undefined ? { archive: attrs.archive } : {}),
+        ...(attrs.documents !== undefined ? { documents: attrs.documents } : {}),
+      }
+    })
 
     return NextResponse.json({ success: true, count: assets.length, assets })
   } catch (error: any) {
@@ -100,6 +127,15 @@ export async function POST(req: NextRequest) {
       description = '',
       tags = [],
       attributes = {},
+      ipPriorityTier = body.ipPriorityTier,
+      commercialPotentialScore = body.commercialPotentialScore,
+      estimatedAudienceReach = body.estimatedAudienceReach,
+      aiDeclaration = body.aiDeclaration,
+      sourceProvenance = body.sourceProvenance,
+      unauthorisedReuseFlag = body.unauthorisedReuseFlag,
+      versionHistory = body.versionHistory,
+      archive = body.archive,
+      documents = body.documents,
       ministryId = 'min-kmm',
     } = body
 
@@ -136,6 +172,15 @@ export async function POST(req: NextRequest) {
       songWriter,
       songWriterProvenance,
       requiresGovernanceApproval: hasGovernanceInput,
+      ...(ipPriorityTier !== undefined ? { ipPriorityTier } : {}),
+      ...(commercialPotentialScore !== undefined ? { commercialPotentialScore } : {}),
+      ...(estimatedAudienceReach !== undefined ? { estimatedAudienceReach } : {}),
+      ...(aiDeclaration !== undefined ? { aiDeclaration } : {}),
+      ...(sourceProvenance !== undefined ? { sourceProvenance } : {}),
+      ...(unauthorisedReuseFlag !== undefined ? { unauthorisedReuseFlag } : {}),
+      ...(versionHistory !== undefined ? { versionHistory } : {}),
+      ...(archive !== undefined ? { archive } : {}),
+      ...(documents !== undefined ? { documents } : {}),
     }
     const attributesJson = JSON.stringify(mergedAttributes)
 

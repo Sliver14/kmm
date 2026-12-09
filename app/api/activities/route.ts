@@ -5,26 +5,55 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
     const ministryId = searchParams.get('ministryId') || 'min-kmm'
+    const assetId = searchParams.get('assetId')
 
-    const rows = await sql`
-      SELECT 
-        id, 
-        title, 
-        subtitle, 
-        time, 
-        user_name as "user", 
-        agency, 
-        unit, 
-        type, 
-        color, 
-        icon_type as "iconType", 
-        timestamp,
-        created_at as "createdAt"
-      FROM activities
-      WHERE ministry_id = ${ministryId}
-      ORDER BY created_at DESC
-      LIMIT 100
-    `
+    const rows = assetId
+      ? await sql`
+          SELECT 
+            id, 
+            title, 
+            subtitle, 
+            time, 
+            user_name as "user", 
+            agency, 
+            unit, 
+            type, 
+            color, 
+            COALESCE(icon_type, icon, 'file') as "iconType", 
+            timestamp,
+            asset_id as "assetId",
+            asset_name as "assetName",
+            action_type as "actionType",
+            details,
+            created_at as "createdAt"
+          FROM activities
+          WHERE ministry_id = ${ministryId} AND asset_id = ${assetId}
+          ORDER BY created_at DESC
+          LIMIT 100
+        `
+      : await sql`
+          SELECT 
+            id, 
+            title, 
+            subtitle, 
+            time, 
+            user_name as "user", 
+            agency, 
+            unit, 
+            type, 
+            color, 
+            COALESCE(icon_type, icon, 'file') as "iconType", 
+            timestamp,
+            asset_id as "assetId",
+            asset_name as "assetName",
+            action_type as "actionType",
+            details,
+            created_at as "createdAt"
+          FROM activities
+          WHERE ministry_id = ${ministryId}
+          ORDER BY created_at DESC
+          LIMIT 100
+        `
 
     return NextResponse.json({
       success: true,
@@ -52,6 +81,10 @@ export async function POST(req: NextRequest) {
       iconType = 'file',
       timestamp = Date.now(),
       ministryId = 'min-kmm',
+      assetId = null,
+      assetName = null,
+      actionType = null,
+      details = null,
     } = body
 
     if (!title?.trim()) {
@@ -63,10 +96,12 @@ export async function POST(req: NextRequest) {
     await sql`
       INSERT INTO activities (
         id, ministry_id, title, subtitle, time,
-        user_name, agency, unit, type, color, icon_type, timestamp
+        user_name, agency, unit, type, color, icon_type, timestamp,
+        asset_id, asset_name, action_type, details
       ) VALUES (
         ${id}, ${ministryId}, ${title}, ${subtitle}, ${time},
-        ${user}, ${agency}, ${unit}, ${type}, ${color}, ${iconType}, ${timestamp}
+        ${user}, ${agency}, ${unit}, ${actionType || type}, ${color}, ${iconType}, ${timestamp},
+        ${assetId}, ${assetName}, ${actionType}, ${details}
       )
     `
 
